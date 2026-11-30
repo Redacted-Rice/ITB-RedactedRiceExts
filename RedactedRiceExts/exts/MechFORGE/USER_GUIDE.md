@@ -66,11 +66,10 @@ Minimal label only example:
 mech_forge:registerMechUpgrade("MyCustomMech", mech_forge.VANILLA_UPGRADES.HEALTH, "Cool Effect")
 ```
 
-Full example with callbacks:
+Example with callbacks:
 
 ```lua
-mech_forge:registerMechUpgrade("MyCustomMech", mech_forge.VANILLA_UPGRADES.HEALTH, {
-  label = "Cool Effect",
+mech_forge:registerMechUpgrade("MyCustomMech", mech_forge.VANILLA_UPGRADES.HEALTH, "Cool Effect", {
   onPowered = function(slot, pawn, pawnId, mechType, newList)
     -- slot just became fully powered (every entry in newList is a powered core type)
   end,
@@ -83,19 +82,23 @@ mech_forge:registerMechUpgrade("MyCustomMech", mech_forge.VANILLA_UPGRADES.HEALT
 })
 ```
 
-Registration Args:
+Registration: `registerMechUpgrade(mechType, slot, label, options)`.
 
-* `label` is a required non-empty string, text id, or `function(pawn)` returning a string.
-* `tooltip` is optional. Same types as `label`. Shown when the player hovers the core slot in the hangar. If omitted, MechFORGE shows a generic custom-upgrade message.
-* `coreSlots` is optional. Defaults to `1`. The number of cores required to power this upgrade.
-* `onPowered` and `onUnpowered` are optional but are a pair. Either both are set or both omitted.
-* `onCoreChanged` is optional if you want to react to per-slot core type changes.
+* `label` is a non empty string, text id, or `function(pawn)` returning a string to use for the title/displayed text for the upgrade.
+* `options` is an optional table of:
+
+| Field | Description |
+| --- | --- |
+| `tooltip` | Optional. Same types as `label`. Hangar hover text; generic message if omitted. |
+| `coreSlots` | Optional. Defaults to `1`. Cores required to power the upgrade. |
+| `onPowered` / `onUnpowered` | Optional pair. Both set or both omitted. |
+| `onCoreChanged` | Optional. Any core list change on this slot. |
 
 `oldList` and `newList` are Lua tables of `memhack.CORE_TYPE_*` values (one per reactor slot). With `coreSlots` greater than 1, every slot must be powered for `onPowered` to run. A partially filled layout is treated as unpowered until reconcile fills it or clears it.
 
 Note: The callbacks are optional but its expected you will want to use one or the other to apply the effects of your custom upgrade. You could do this a different way though if it makes sense for your use case.
 
-Table and positional argument styles are both supported. See `registry.lua` for validation errors logged via memhack.
+See `registry.lua` for validation errors logged via memhack.
 
 ### Events
 

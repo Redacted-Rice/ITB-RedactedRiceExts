@@ -154,8 +154,12 @@ function M.makeMockPawn(initialTypes, opts)
 	function pawn:RemoveWeapon(index)
 		table.insert(self._removeLog, index)
 		table.remove(self._weapons, index)
-		table.remove(self._weaponLimitedUses, index)
-		table.remove(self._weaponLimitedRemaining, index)
+		if index <= #self._weaponLimitedUses then
+			table.remove(self._weaponLimitedUses, index)
+		end
+		if index <= #self._weaponLimitedRemaining then
+			table.remove(self._weaponLimitedRemaining, index)
+		end
 	end
 
 	function pawn:GetWeaponLimitedUses(index)
