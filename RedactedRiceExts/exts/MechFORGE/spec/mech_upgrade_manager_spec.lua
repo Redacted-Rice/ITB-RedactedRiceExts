@@ -92,8 +92,7 @@ describe("MechFORGE upgrade manager", function()
 
 		it("runs registered onPowered via event wiring when core hook fires", function()
 			local poweredCount = 0
-			forge:registerMechUpgrade("MgrMech", V.HEALTH, {
-				label = "Core upgrade",
+			forge:registerMechUpgrade("MgrMech", V.HEALTH, "Core upgrade", {
 				onPowered = function()
 					poweredCount = poweredCount + 1
 				end,
@@ -117,8 +116,7 @@ describe("MechFORGE upgrade manager", function()
 
 	describe("multi-core layout", function()
 		it("does not resize innate lists until size already matches coreSlots", function()
-			forge:registerMechUpgrade("MultiMech", V.HEALTH, {
-				label = "Heavy Plating",
+			forge:registerMechUpgrade("MultiMech", V.HEALTH, "Heavy Plating", {
 				coreSlots = 4,
 			})
 			local pawn = helper.createMockPawn({
@@ -132,8 +130,7 @@ describe("MechFORGE upgrade manager", function()
 		end)
 
 		it("rewrites the list when size already equals coreSlots", function()
-			forge:registerMechUpgrade("SizedMech", V.HEALTH, {
-				label = "Heavy Plating",
+			forge:registerMechUpgrade("SizedMech", V.HEALTH, "Heavy Plating", {
 				coreSlots = 3,
 			})
 			local pawn = helper.createMockPawn({
@@ -153,8 +150,7 @@ describe("MechFORGE upgrade manager", function()
 		end)
 
 		it("fills partial multi-core layouts when the core pool has spare cores", function()
-			forge:registerMechUpgrade("FillMech", V.HEALTH, {
-				label = "Heavy Plating",
+			forge:registerMechUpgrade("FillMech", V.HEALTH, "Heavy Plating", {
 				coreSlots = 3,
 			})
 			local pawn = helper.createMockPawn({
@@ -176,8 +172,7 @@ describe("MechFORGE upgrade manager", function()
 		end)
 
 		it("clears powered slots when the pool cannot fill the layout", function()
-			forge:registerMechUpgrade("ClearMech", V.HEALTH, {
-				label = "Heavy Plating",
+			forge:registerMechUpgrade("ClearMech", V.HEALTH, "Heavy Plating", {
 				coreSlots = 3,
 			})
 			local unassigned = {}
@@ -208,8 +203,7 @@ describe("MechFORGE upgrade manager", function()
 		end)
 
 		it("reconcilePartialMultiCoreUpgrade uses registered coreSlots", function()
-			forge:registerMechUpgrade("WrapMech", V.HEALTH, {
-				label = "Heavy Plating",
+			forge:registerMechUpgrade("WrapMech", V.HEALTH, "Heavy Plating", {
 				coreSlots = 2,
 			})
 			local pawn = helper.createMockPawn({

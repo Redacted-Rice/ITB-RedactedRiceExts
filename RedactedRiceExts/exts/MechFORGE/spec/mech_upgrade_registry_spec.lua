@@ -7,9 +7,8 @@ describe("MechFORGE registry", function()
 		helper.resetState()
 	end)
 
-	it("registers a custom upgrade with table config", function()
-		local ok = forge:registerMechUpgrade("StarMech", V.HEALTH, {
-			label = "Custom Reactor",
+	it("registers a custom upgrade with label and options table", function()
+		local ok = forge:registerMechUpgrade("StarMech", V.HEALTH, "Custom Reactor", {
 			onPowered = function() end,
 			onUnpowered = function() end,
 		})
@@ -21,9 +20,19 @@ describe("MechFORGE registry", function()
 	end)
 
 	it("rejects mismatched onPowered/onUnpowered pairs", function()
-		local ok = forge:registerMechUpgrade("StarMech", V.MOVE, "Label", function() end, nil)
+		local ok = forge:registerMechUpgrade("StarMech", V.MOVE, "Label", {
+			onPowered = function() end,
+		})
 		assert.is_false(ok)
 		assert.is_nil(forge:getCustomMechUpgradeConfig("StarMech", V.MOVE))
+	end)
+
+	it("accepts label-only registration with three arguments", function()
+		assert.is_true(forge:registerMechUpgrade("Mech", V.HEALTH, "Label"))
+	end)
+
+	it("rejects label passed as a table", function()
+		assert.is_false(forge:registerMechUpgrade("Mech", V.HEALTH, { label = "Label" }))
 	end)
 
 	it("rejects invalid slots and empty mech types", function()
@@ -40,14 +49,13 @@ describe("MechFORGE registry", function()
 		assert.are.same({ "MechA", "MechB" }, mechs)
 	end)
 
-	it("accepts label-only registration and optional tooltip", function()
+	it("accepts optional tooltip in options", function()
 		assert.is_true(forge:registerMechUpgrade("LabelOnly", V.HEALTH, "Reactor"))
 		local config = forge:getCustomMechUpgradeConfig("LabelOnly", V.HEALTH)
 		assert.is_nil(config.onPowered)
 		assert.is_nil(config.tooltip)
 
-		assert.is_true(forge:registerMechUpgrade("WithTip", V.MOVE, {
-			label = "MoveX",
+		assert.is_true(forge:registerMechUpgrade("WithTip", V.MOVE, "MoveX", {
 			tooltip = "TipKey",
 		}))
 		config = forge:getCustomMechUpgradeConfig("WithTip", V.MOVE)
@@ -55,8 +63,7 @@ describe("MechFORGE registry", function()
 	end)
 
 	it("rejects empty tooltip strings", function()
-		assert.is_false(forge:registerMechUpgrade("BadTip", V.HEALTH, {
-			label = "L",
+		assert.is_false(forge:registerMechUpgrade("BadTip", V.HEALTH, "L", {
 			tooltip = "",
 		}))
 	end)

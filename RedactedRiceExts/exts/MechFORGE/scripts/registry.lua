@@ -37,30 +37,39 @@ end
 
 -- Adds a custom upgrade to the mech in place of the given slot.
 -- slot must be mech_forge.VANILLA_UPGRADES.HEALTH or .MOVE
--- label required, A non-empty string, text id, or function(pawn)
+-- label required: A non-empty string, text id, or function(pawn)
+-- options optional table: tooltip, coreSlots, onPowered, onUnpowered, onCoreChanged
 -- onPowered/onUnpowered optional but both must be set or both omitted
--- onCoreChanged optional, any core value change on this slot.
--- onXxxx Functions' args match the respective hooks in hooks.lua
--- Config args can optionally be passed as a table instead
-function mf_registry:registerMechUpgrade(mechType, slot, labelOrTable, onPowered, onUnpowered, onCoreChanged)
+-- Callback args match the respective hooks in hooks.lua
+function mf_registry:registerMechUpgrade(mechType, slot, label, options)
 	if type(mechType) ~= "string" or mechType == "" then
 		logger.logError(SUBMODULE, "registerMechUpgrade: mechType must be a non-empty string")
 		return false
 	end
 
-	-- Make input args consistent
-	local label = labelOrTable
-	local tooltip = nil
+	if type(label) == "table" then
+		logger.logError(SUBMODULE,
+			"registerMechUpgrade: pass label as the third argument, optional fields in a fourth table for %s %s",
+			mechType, tostring(slot))
+		return false
+	end
+
+	if options == nil then
+		options = {}
+	elseif type(options) ~= "table" then
+		logger.logError(SUBMODULE,
+			"registerMechUpgrade: options must be a table or omitted for %s %s",
+			mechType, tostring(slot))
+		return false
+	end
+
+	local tooltip = options.tooltip
+	local onPowered = options.onPowered
+	local onUnpowered = options.onUnpowered
+	local onCoreChanged = options.onCoreChanged
 	local coreSlots = 1
-	if type(labelOrTable) == "table" then
-		label = labelOrTable.label
-		tooltip = labelOrTable.tooltip
-		onPowered = labelOrTable.onPowered
-		onUnpowered = labelOrTable.onUnpowered
-		onCoreChanged = labelOrTable.onCoreChanged
-		if labelOrTable.coreSlots ~= nil then
-			coreSlots = labelOrTable.coreSlots
-		end
+	if options.coreSlots ~= nil then
+		coreSlots = options.coreSlots
 	end
 
 	-- Ensure its a valid slot
