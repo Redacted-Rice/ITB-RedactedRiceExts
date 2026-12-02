@@ -219,25 +219,25 @@ describe("Structure Verification", function()
 			local pawn = BoardPawn.new(0x20000000, false)
 			wireIntVector(pawn:getHpCores(), { CORE_NORMAL, CORE_BONUS })
 
-			assert.are.same({ CORE_NORMAL, CORE_BONUS }, pawn:getHpCores():getIntList())
-			assert.is_true(pawn:getHpCores():intListMatches({ CORE_NORMAL, CORE_BONUS }))
-			assert.is_false(pawn:getHpCores():intListMatches({ CORE_NORMAL }))
+			assert.are.same({ CORE_NORMAL, CORE_BONUS }, pawn:getHpCores():getList())
+			assert.is_true(pawn:getHpCores():listMatches({ CORE_NORMAL, CORE_BONUS }))
+			assert.is_false(pawn:getHpCores():listMatches({ CORE_NORMAL }))
 		end)
 
-		it("grows and shrinks hp cores via setIntListResizingIfNeeded", function()
+		it("grows and shrinks hp cores via setListResizingIfNeeded", function()
 			local pawn = BoardPawn.new(0x21000000, false)
 			wireIntVector(pawn:getHpCores(), { CORE_NONE })
 			local hpCores = pawn:getHpCores()
 
-			assert.is_true(hpCores:setIntListResizingIfNeeded({ CORE_NORMAL, CORE_BONUS, CORE_NONE }))
+			assert.is_true(hpCores:setListResizingIfNeeded({ CORE_NORMAL, CORE_BONUS, CORE_NONE }))
 			assert.are.same({
 				CORE_NORMAL,
 				CORE_BONUS,
 				CORE_NONE,
-			}, hpCores:getIntList())
+			}, hpCores:getList())
 
-			assert.is_true(hpCores:setIntListResizingIfNeeded({ CORE_NORMAL }))
-			assert.are.same({ CORE_NORMAL }, hpCores:getIntList())
+			assert.is_true(hpCores:setListResizingIfNeeded({ CORE_NORMAL }))
+			assert.are.same({ CORE_NORMAL }, hpCores:getList())
 		end)
 
 		it("treats partial multi-slot power as unpowered", function()
@@ -254,8 +254,8 @@ describe("Structure Verification", function()
 			wireIntVector(pawn:getMoveCores(), { CORE_NORMAL, CORE_NORMAL })
 			local moveCores = pawn:getMoveCores()
 
-			assert.is_false(moveCores:intListMatches({ CORE_NORMAL }))
-			assert.is_true(moveCores:intListMatches({ CORE_NORMAL, CORE_NORMAL }))
+			assert.is_false(moveCores:listMatches({ CORE_NORMAL }))
+			assert.is_true(moveCores:listMatches({ CORE_NORMAL, CORE_NORMAL }))
 		end)
 	end)
 end)
