@@ -18,6 +18,17 @@ MemhackVector.INT_SIZE = 4
 -- Data allocated by memhack for growing vectors
 MemhackVector._allocByteArray = {}
 
+function MemhackVector:_normalizeIndexList(...)
+	local nargs = select("#", ...)
+	if nargs < 1 then
+		return nil
+	end
+	if nargs == 1 and type(select(1, ...)) == "table" then
+		return select(1, ...)
+	end
+	return { ... }
+end
+
 function MemhackVector:getSize()
 	local head = self:getHeadPtr()
 	if head == 0 then
@@ -113,6 +124,65 @@ function MemhackVector:setIntAt(idx, value)
 		return false
 	end
 	memhack.dll.memory.writeInt(self:getHeadPtr() + (idx - 1) * self.INT_SIZE, value)
+	return true
+end
+
+-- 1 indexed. Shifts later elements down and shrinks logical size (not capacity)
+function MemhackVector:removeIntAt(idx)
+	local head = self:getHeadPtr()
+	if head == 0 then
+		return false
+	end
+	local size = self:getIntSize()
+	if type(idx) ~= "number" or idx < 1 or idx > size then
+		return false
+	end
+	for i = idx, size - 1 do
+		local value = memhack.dll.memory.readInt(head + i * self.INT_SIZE)
+		memhack.dll.memory.writeInt(head + (i - 1) * self.INT_SIZE, value)
+	end
+	self:_setNextPtr(head + (size - 1) * self.INT_SIZE)
+	return true
+end
+
+-- 1 indexed. Shifts later elements down and shrinks logical size (not capacity)
+-- takes an array or multiple arguments. Duplicates ignored.
+function MemhackVector:removeIntAtIndices(...)
+	local indices = self:_normalizeIndexList(...)
+	if not indices then
+		return false
+	end
+	if #indices < 1 then
+		return true
+	end
+	if #indices == 1 then
+		return self:removeIntAt(indices[1])
+	end
+
+	local head = self:getHeadPtr()
+	if head == 0 then
+		return false
+	end
+	local size = self:getIntSize()
+	local toRemove = {}
+	for _, idx in ipairs(indices) do
+		if type(idx) ~= "number" or idx < 1 or idx > size then
+			return false
+		end
+		toRemove[idx] = true
+	end
+
+	local keepCount = 0
+	for i = 1, size do
+		if not toRemove[i] then
+			keepCount = keepCount + 1
+			if keepCount ~= i then
+				local value = memhack.dll.memory.readInt(head + (i - 1) * self.INT_SIZE)
+				memhack.dll.memory.writeInt(head + (keepCount - 1) * self.INT_SIZE, value)
+			end
+		end
+	end
+	self:_setNextPtr(head + keepCount * self.INT_SIZE)
 	return true
 end
 
