@@ -126,9 +126,9 @@ describe("MechFORGE upgrade manager", function()
 				hpCores = { memhack.CORE_TYPE_NORMAL },
 			})
 
-			assert.are.equal(1, utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getIntSize())
+			assert.are.equal(1, utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getSize())
 			assert.are.same({ memhack.CORE_TYPE_NORMAL },
-					utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getIntList())
+					utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getList())
 		end)
 
 		it("rewrites the list when size already equals coreSlots", function()
@@ -149,7 +149,7 @@ describe("MechFORGE upgrade manager", function()
 				memhack.CORE_TYPE_NORMAL,
 				memhack.CORE_TYPE_NONE,
 				memhack.CORE_TYPE_SKILL_BONUS,
-			}, utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getIntList())
+			}, utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getList())
 		end)
 
 		it("fills partial multi-core layouts when the core pool has spare cores", function()
@@ -172,7 +172,7 @@ describe("MechFORGE upgrade manager", function()
 				memhack.CORE_TYPE_NORMAL,
 				memhack.CORE_TYPE_NORMAL,
 				memhack.CORE_TYPE_NORMAL,
-			}, utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getIntList())
+			}, utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getList())
 		end)
 
 		it("clears powered slots when the pool cannot fill the layout", function()
@@ -203,7 +203,7 @@ describe("MechFORGE upgrade manager", function()
 				memhack.CORE_TYPE_NONE,
 				memhack.CORE_TYPE_NONE,
 				memhack.CORE_TYPE_NONE,
-			}, utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getIntList())
+			}, utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getList())
 			assert.are.same({ memhack.CORE_TYPE_NORMAL }, unassigned)
 		end)
 
@@ -225,7 +225,7 @@ describe("MechFORGE upgrade manager", function()
 			assert.are.same({
 				memhack.CORE_TYPE_NORMAL,
 				memhack.CORE_TYPE_NORMAL,
-			}, utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getIntList())
+			}, utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getList())
 		end)
 	end)
 end)

@@ -430,7 +430,7 @@ end
 function skillCoreSync.applyPawnMechCores(tag, pawnId, pawn, hpCores, moveCores)
 	local liveHp = pawn:GetMemhackObj():getHpCores()
 	local liveMove = pawn:GetMemhackObj():getMoveCores()
-	if liveHp:intListMatches(hpCores) and liveMove:intListMatches(moveCores) then
+	if liveHp:listMatches(hpCores) and liveMove:listMatches(moveCores) then
 		logger.logDebug(SUBMODULE, "%s pawn %d mechCores unchanged - hpCores=%s moveCores=%s",
 				tag, pawnId, skillCoreSync.listToString(hpCores),
 				skillCoreSync.listToString(moveCores))
@@ -439,10 +439,10 @@ function skillCoreSync.applyPawnMechCores(tag, pawnId, pawn, hpCores, moveCores)
 
 	logger.logInfo(SUBMODULE, "%s pawn %d mechCores hpCores %s->%s moveCores %s->%s",
 			tag, pawnId,
-			skillCoreSync.listToString(liveHp:getIntList()), skillCoreSync.listToString(hpCores),
-			skillCoreSync.listToString(liveMove:getIntList()), skillCoreSync.listToString(moveCores))
-	liveHp:setIntListResizingIfNeeded(hpCores)
-	liveMove:setIntListResizingIfNeeded(moveCores)
+			skillCoreSync.listToString(liveHp:getList()), skillCoreSync.listToString(hpCores),
+			skillCoreSync.listToString(liveMove:getList()), skillCoreSync.listToString(moveCores))
+	liveHp:setListResizingIfNeeded(hpCores)
+	liveMove:setListResizingIfNeeded(moveCores)
 	return true
 end
 

@@ -63,7 +63,7 @@ end
 function mf_manager:_reconcilePartialMultiCoreUpgrade(vPawn, slot, requiredSlotCount)
 	local mhCores = utils.getMechUpgradeMemhackCores(vPawn, slot)
 	-- If its not partially powered, we don't need to do anything
-	local count = mhCores:getIntSize()
+	local count = mhCores:getSize()
 	if not mhCores or
 			(count == requiredSlotCount and not mhCores:isPartiallyPowered()) then
 		return false
@@ -73,7 +73,7 @@ function mf_manager:_reconcilePartialMultiCoreUpgrade(vPawn, slot, requiredSlotC
 	local vNewCores = {}
 	local fullyPowered = true
 	for i = 1, requiredSlotCount do
-		vNewCores[i] = mhCores:getIntAt(i)
+		vNewCores[i] = mhCores:getAt(i)
 		if not utils.isCorePowered(vNewCores[i]) then
 			local coreType = vPawn:GetMemhackObj():assignMechCore()
 			if coreType ~= memhack.CORE_TYPE_NONE then
@@ -94,7 +94,7 @@ function mf_manager:_reconcilePartialMultiCoreUpgrade(vPawn, slot, requiredSlotC
 			vNewCores[i] = memhack.CORE_TYPE_NONE
 		end
 	end
-	mhCores:setIntListResizingIfNeeded(vNewCores)
+	mhCores:setListResizingIfNeeded(vNewCores)
 	return true
 end
 

@@ -21,17 +21,17 @@ end
 
 local function makeCoreListMock(storageRef)
 	local mock = {}
-	function mock:getIntList()
+	function mock:getList()
 		local out = {}
 		for i, v in ipairs(storageRef) do
 			out[i] = v
 		end
 		return out
 	end
-	function mock:intListMatches(tracked)
+	function mock:listMatches(tracked)
 		return listMatchesTracked(storageRef, tracked)
 	end
-	function mock:setIntList(values)
+	function mock:setList(values)
 		if type(values) ~= "table" or #values ~= #storageRef then
 			return false
 		end
@@ -40,7 +40,7 @@ local function makeCoreListMock(storageRef)
 		end
 		return true
 	end
-	function mock:setIntListResizingIfNeeded(values)
+	function mock:setListResizingIfNeeded(values)
 		if type(values) ~= "table" then
 			return false
 		end

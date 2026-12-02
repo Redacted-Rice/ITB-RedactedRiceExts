@@ -60,7 +60,7 @@ local Pilot = memhack.structManager:define("Pilot", {
 	sex = { offset = 0xC8, type = "int", hideSetter = true }, -- used for validation
 	lvlUpSkills = { offset = 0xCC, type = "pointer", subType = "PilotLvlUpSkillsArray"},
 	-- Innate pilot skill power core list (std::vector<int>), same role as weapon PowerList
-	power = { offset = 0x24C, type = "struct", subType = "Vector", noSetter = true },
+	power = { offset = 0x24C, type = "struct", subType = "IntVector", noSetter = true },
 	prevTimelines = { offset = 0x27C, type = "int" },
 }, validatePilot)
 -- Vtables don't match :(
@@ -102,7 +102,7 @@ function Pilot:getPowerList()
 	if not vec then
 		return nil
 	end
-	return vec:getIntList()
+	return vec:getList()
 end
 
 function Pilot:setPowerListSlot(slotIndex, value)
@@ -110,7 +110,7 @@ function Pilot:setPowerListSlot(slotIndex, value)
 	if not vec then
 		return false
 	end
-	return vec:setIntAt(slotIndex, value)
+	return vec:setAt(slotIndex, value)
 end
 
 -- values: memhack.CORE_TYPE_* list; size must match live vector.
@@ -119,7 +119,7 @@ function Pilot:setPowerList(values)
 	if not vec then
 		return false
 	end
-	return vec:setIntList(values)
+	return vec:setList(values)
 end
 
 Pilot._calculateLevelUpXp = function(level)

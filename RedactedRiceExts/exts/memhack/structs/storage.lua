@@ -3,7 +3,7 @@
 local MemhackStorage = memhack.structManager:define("Storage", {
 	-- hide getter because we are just custom wrapping the vector to account for the
 	-- extra objects
-	vector = { offset = 0x0, type = "struct", subType = "Vector", hideGetter = true, --[[structs don't define setters]] },
+	vector = { offset = 0x0, type = "struct", subType = "IntVector", hideGetter = true, --[[structs don't define setters]] },
 })
 
 MemhackStorage.UNUSABLE_ENTRIES = 3
@@ -14,15 +14,16 @@ end
 
 -- 1 indexed
 function MemhackStorage:getAt(idx)
-	local idxAddress = self:_getVector():getPtrAt(idx + self.UNUSABLE_ENTRIES)
+	local idxAddress = self:_getVector():getAt(idx + self.UNUSABLE_ENTRIES)
 	local result = memhack.structs.StorageObject.new(idxAddress)
 	return result
 end
 
 -- 1 indexed
 function MemhackStorage:getRange(startIdx, endIdx)
-	local addresses = self:_getVector():getPtrsRange(
-			startIdx + self.UNUSABLE_ENTRIES, endIdx + self.UNUSABLE_ENTRIES)
+	local offset = self.UNUSABLE_ENTRIES
+	local addresses = self:_getVector():getRange(
+			startIdx + offset, endIdx + offset)
 	local objects = {}
 	for _, address in ipairs(addresses) do
 		table.insert(objects, memhack.structs.StorageObject.new(address))
@@ -47,14 +48,14 @@ end
 
 -- 1 indexed, user visible slots only (does not touch UNUSABLE_ENTRIES).
 function MemhackStorage:removeAt(idx)
-	return self:_getVector():removeIntAt(idx + self.UNUSABLE_ENTRIES)
+	return self:_getVector():removeAt(idx + self.UNUSABLE_ENTRIES)
 end
 
 -- 1 indexed, user visible slots only (does not touch UNUSABLE_ENTRIES).
 -- Takes an array or multiple arguments.
 function MemhackStorage:removeAtIndices(...)
 	local vec = self:_getVector()
-	local indices = vec:_normalizeIndexList(...)
+	local indices = memhack.helpers.normalizeIndexList(...)
 	if not indices then
 		return false
 	end
@@ -63,5 +64,5 @@ function MemhackStorage:removeAtIndices(...)
 	for _, idx in ipairs(indices) do
 		table.insert(vectorIndices, idx + offset)
 	end
-	return vec:removeIntAtIndices(vectorIndices)
+	return vec:removeAtIndices(vectorIndices)
 end
