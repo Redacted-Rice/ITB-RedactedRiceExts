@@ -12,19 +12,19 @@ local function onPawnClassInitialized(BoardPawn, pawn)
 	end
 
 	BoardPawn.GetHpCores = function(self)
-		return self:GetMemhackObj():getHpCores():getIntList()
+		return self:GetMemhackObj():getHpCores():getList()
 	end
 
 	BoardPawn.SetHpCores = function(self, values)
-		return self:GetMemhackObj():getHpCores():setIntListResizingIfNeeded(values)
+		return self:GetMemhackObj():getHpCores():setListResizingIfNeeded(values)
 	end
 
 	BoardPawn.GetMoveCores = function(self)
-		return self:GetMemhackObj():getMoveCores():getIntList()
+		return self:GetMemhackObj():getMoveCores():getList()
 	end
 
 	BoardPawn.SetMoveCores = function(self, values)
-		return self:GetMemhackObj():getMoveCores():setIntListResizingIfNeeded(values)
+		return self:GetMemhackObj():getMoveCores():setListResizingIfNeeded(values)
 	end
 
 	BoardPawn.IsHpPowered = function(self)
