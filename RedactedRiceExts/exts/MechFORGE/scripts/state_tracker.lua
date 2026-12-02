@@ -75,9 +75,9 @@ end
 
 function mf_state_tracker:_coresMatchTracked(pawn, slot, trackedList)
 	if slot == mech_forge.VANILLA_UPGRADES.HEALTH then
-		return pawn:GetMemhackObj():getHpCores():intListMatches(trackedList)
+		return pawn:GetMemhackObj():getHpCores():listMatches(trackedList)
 	elseif slot == mech_forge.VANILLA_UPGRADES.MOVE then
-		return pawn:GetMemhackObj():getMoveCores():intListMatches(trackedList)
+		return pawn:GetMemhackObj():getMoveCores():listMatches(trackedList)
 	end
 	return false
 end
@@ -87,7 +87,7 @@ function mf_state_tracker:_getVanillaCores(vPawn, slot)
 	if not mhCores then
 		return nil
 	end
-	return mhCores:getIntList()
+	return mhCores:getList()
 end
 
 function mf_state_tracker:_updatePawnUpgradeState(pawn, pawnId)

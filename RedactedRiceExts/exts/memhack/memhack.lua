@@ -62,10 +62,12 @@ function memhack:init(mockDll)
 	-- init.lua file
 	self.structManager = require(path.."utils/struct_manager/init")
 	self.structs = self.structManager:init(self.dll)
+	self.helpers = require(path.."utils/helpers")
 
 	-- Load all the structs
 	require(path.."structs/itb_string")
 	require(path.."structs/vector")
+	require(path.."structs/int_vector")
 	require(path.."structs/core_list")
 	require(path.."structs/point")
 
