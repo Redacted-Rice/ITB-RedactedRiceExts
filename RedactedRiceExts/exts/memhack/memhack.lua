@@ -70,6 +70,7 @@ function memhack:init(mockDll)
 	require(path.."structs/int_vector")
 	require(path.."structs/core_list")
 	require(path.."structs/point")
+	require(path.."structs/point_vector")
 
 	-- Pilot-related structs (order matters - dependencies must be loaded first)
 	require(path.."structs/pilot_lvl_up_skill")
