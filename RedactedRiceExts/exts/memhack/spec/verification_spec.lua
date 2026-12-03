@@ -258,4 +258,124 @@ describe("Structure Verification", function()
 			assert.is_true(moveCores:listMatches({ CORE_NORMAL, CORE_NORMAL }))
 		end)
 	end)
+
+	describe("IntVector and Storage removal", function()
+		local BoardPawn
+		local Storage
+		local UNUSABLE_ENTRIES
+		local nextChunk = 0x51000000
+
+		local function installByteArrayAlloc()
+			memhack.dll.memory.allocByteArray = function(byteLen)
+				local addr = nextChunk
+				nextChunk = nextChunk + byteLen + 64
+				return addr
+			end
+			memhack.dll.memory.freeByteArray = function() end
+		end
+
+		local function wireIntVector(vec, values)
+			local capBytes = math.max(16, #values * 4 * 2)
+			local head = memhack.dll.memory.allocByteArray(capBytes)
+			for i, v in ipairs(values) do
+				memhack.dll.memory.writeInt(head + (i - 1) * 4, v)
+			end
+			vec:_setHeadPtr(head)
+			vec:_setNextPtr(head + #values * 4)
+			vec:_setCapacityPtr(head + capBytes)
+		end
+
+		local function userVisiblePointers(storage)
+			local vec = storage:_getVector()
+			local out = {}
+			for i = 1, storage:getSize() do
+				out[i] = vec:getAt(i + UNUSABLE_ENTRIES)
+			end
+			return out
+		end
+
+		local function wireStorage(storage, prefix, userSlots)
+			local full = {}
+			for i = 1, UNUSABLE_ENTRIES do
+				full[i] = prefix[i]
+			end
+			for i, ptr in ipairs(userSlots) do
+				full[UNUSABLE_ENTRIES + i] = ptr
+			end
+			wireIntVector(storage:_getVector(), full)
+		end
+
+		setup(function()
+			installByteArrayAlloc()
+			BoardPawn = memhack.structs.BoardPawn
+			Storage = memhack.structs.Storage
+			UNUSABLE_ENTRIES = Storage.UNUSABLE_ENTRIES
+		end)
+
+		it("removeAt compacts an IntVector without changing capacity", function()
+			local pawn = BoardPawn.new(0x24000000, false)
+			local vec = pawn:getHpCores()
+			wireIntVector(vec, { 10, 20, 30, 40 })
+
+			assert.is_true(vec:removeAt(2))
+			assert.are.same({ 10, 30, 40 }, vec:getList())
+			assert.are.equal(3, vec:getSize())
+			assert.is_true(vec:getCapacity() >= 4)
+		end)
+
+		it("removeAtIndices removes multiple slots in one pass", function()
+			local pawn = BoardPawn.new(0x24010000, false)
+			local vec = pawn:getHpCores()
+			wireIntVector(vec, { 1, 2, 3, 4, 5 })
+
+			assert.is_true(vec:removeAtIndices({ 2, 4 }))
+			assert.are.same({ 1, 3, 5 }, vec:getList())
+		end)
+
+		it("removeAtIndices accepts variadic indices and ignores duplicates", function()
+			local pawn = BoardPawn.new(0x24020000, false)
+			local vec = pawn:getHpCores()
+			wireIntVector(vec, { 7, 8, 9 })
+
+			assert.is_true(vec:removeAtIndices(2, 2, 1))
+			assert.are.same({ 9 }, vec:getList())
+		end)
+
+		it("removeAt rejects out-of-range indices", function()
+			local pawn = BoardPawn.new(0x24030000, false)
+			local vec = pawn:getHpCores()
+			wireIntVector(vec, { 1, 2 })
+
+			assert.is_false(vec:removeAt(0))
+			assert.is_false(vec:removeAt(3))
+			assert.are.same({ 1, 2 }, vec:getList())
+		end)
+
+		it("Storage removeAt skips UNUSABLE_ENTRIES", function()
+			local storage = Storage.new(0x25000000, false)
+			wireStorage(storage, { 0x111, 0x222, 0x333 }, {
+				0xA001, 0xA002, 0xA003,
+			})
+
+			assert.is_true(storage:removeAt(2))
+			assert.are.equal(2, storage:getSize())
+			assert.are.same({ 0x111, 0x222, 0x333, 0xA001, 0xA003 },
+					storage:_getVector():getList())
+			assert.are.same({ 0xA001, 0xA003 }, userVisiblePointers(storage))
+		end)
+
+		it("Storage removeAtIndices removes multiple user slots", function()
+			local storage = Storage.new(0x25010000, false)
+			wireStorage(storage, { 0x111, 0x222, 0x333 }, {
+				0xB001, 0xB002, 0xB003, 0xB004,
+			})
+
+			assert.is_true(storage:removeAtIndices(1, 3))
+			assert.are.equal(2, storage:getSize())
+			assert.are.same({ 0xB002, 0xB004 }, userVisiblePointers(storage))
+			assert.are.same({
+				0x111, 0x222, 0x333, 0xB002, 0xB004,
+			}, storage:_getVector():getList())
+		end)
+	end)
 end)
