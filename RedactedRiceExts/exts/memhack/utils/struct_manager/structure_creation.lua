@@ -306,13 +306,25 @@ function structureCreation.registerDerivedStructure(name, parentName)
 	structureCreation.addInstanceMethods(StructType, layout)
 	structureCreation.addStaticMethods(StructType, name, layout, parent._vtableAddr, parent._validateFn)
 
+	local function resolveDerivedKey(structType, key)
+		local t = structType
+		while t do
+			local v = rawget(t, key)
+			if v ~= nil then
+				return v
+			end
+			if t._derivedFrom then
+				t = StructManager._structures[t._derivedFrom]
+			else
+				break
+			end
+		end
+		return nil
+	end
+
 	-- Child overrides parent for instance dispatch
 	StructType.__index = function(_, key)
-		local own = rawget(StructType, key)
-		if own ~= nil then
-			return own
-		end
-		return parent[key]
+		return resolveDerivedKey(StructType, key)
 	end
 
 	structureCreation.registerStructure(name, StructType)
