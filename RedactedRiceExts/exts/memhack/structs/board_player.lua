@@ -1,3 +1,5 @@
 local MemhackBoardPlayer = memhack.structManager:define("BoardPlayer", {
 	selectedPawn = { offset = 0x148, type = "pointer", subType = "BoardPawn", hideGetter = true, hideSetter = true, },
+	-- Cached displayed deployment zones. Resets on pawn select/deselect
+	deployPoints = { offset = 0x18F4, type = "struct", subType = "PointVector", noSetter = true },
 })
