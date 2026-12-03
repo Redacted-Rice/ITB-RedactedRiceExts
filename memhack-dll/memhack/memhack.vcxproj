@@ -191,6 +191,10 @@
   <ItemGroup>
     <ClCompile Include="memhack.cpp" />
     <ClCompile Include="memory.cpp" />
+    <ClCompile Include="lookup\resource_lookup_lua.cpp" />
+    <ClCompile Include="lookup\utils.cpp" />
+    <ClCompile Include="lookup\resource_lookup_scan.cpp" />
+    <ClCompile Include="lookup\lookup_resource_ptr.cpp" />
     <ClCompile Include="process.cpp" />
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="log.cpp" />
@@ -212,6 +216,10 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="memory.h" />
+    <ClInclude Include="lookup\utils.h" />
+    <ClInclude Include="lookup\resource_lookup_scan.h" />
+    <ClInclude Include="lookup\lookup_resource_ptr.h" />
+    <ClInclude Include="lookup\resource_lookup_lua.h" />
     <ClInclude Include="process.h" />
     <ClInclude Include="log.h" />
     <ClInclude Include="lua_helpers.h" />
