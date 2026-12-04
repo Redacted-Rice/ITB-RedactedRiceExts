@@ -1,7 +1,8 @@
 #include "stdafx.h"
 #include "null_resource_anchor.h"
-#include "../exe_scan.h"
-#include "../xref_walk.h"
+#include "../../exe_scan.h"
+#include "../../xref_walk.h"
+#include "../../../process.h"
 
 #include <string>
 #include <vector>
@@ -10,10 +11,13 @@ namespace dynamic::common::null_resource_anchor {
 
 namespace {
 
-// Primary anchor for searching for the function and data. Everything
+	// Primary anchor for searching for the function and data. Everything
 // else is determiend based on this address and pattern matching
 constexpr const char* kNullResourceNeedle = "nullResource.png";
 constexpr size_t kFuncScan = 0x900;
+
+Anchor g_anchor{};
+DiscoveryError g_lastErr{};
 
 // We should find exactly two xrefs: classify init (calls resolver) and lookup entry (called from init).
 // One calls the other which is how we can distinguish the two.
@@ -36,33 +40,75 @@ bool classify_init_lookup_pair(const ExeImageInfo& exe, uintptr_t funcA, uintptr
 	return false;
 }
 
-} // namespace
+Anchor discover_into(DiscoveryError& err) {
+	Anchor found{};
 
-bool discover_init_and_resolver(const ExeImageInfo& exe, std::uintptr_t& initFn, std::uintptr_t& resolverFn,
-	DiscoveryError& err) {
-	initFn = 0;
-	resolverFn = 0;
+	ExeImageInfo exe{};
+	if (!get_exe_image_info(exe)) {
+		discovery_error_set(err, DiscoveryStage::Exe, "no_process");
+		return found;
+	}
 
 	std::vector<std::uintptr_t> funcs{};
 	if (!dynamic::xref_walk::unique_function_vas_for_needle(exe, kNullResourceNeedle, funcs, err)) {
-		return false;
+		return found;
 	}
 	if (funcs.size() != 2) {
 		discovery_error_set(err, DiscoveryStage::Disambiguate, "null_resource_function_count",
 		                    "xref count=" + std::to_string(funcs.size()));
-		return false;
+		return found;
 	}
 
 	uintptr_t initAddr = 0;
 	uintptr_t resolverAddr = 0;
 	if (!classify_init_lookup_pair(exe, funcs[0], funcs[1], initAddr, resolverAddr)) {
 		discovery_error_set(err, DiscoveryStage::Disambiguate, "ambiguous_call_graph");
-		return false;
+		return found;
 	}
 
-	initFn = initAddr;
-	resolverFn = resolverAddr;
-	return true;
+	found.ok = true;
+	found.initFn = initAddr;
+	found.resolverFn = resolverAddr;
+	found.imageBase = exe.base;
+	return found;
+}
+
+} // namespace
+
+void reset() {
+	g_anchor = {};
+	g_lastErr = {};
+}
+
+bool is_bound() {
+	return g_anchor.ok;
+}
+
+Anchor get_anchor() {
+	if (g_anchor.ok) {
+		return g_anchor;
+	}
+
+	DiscoveryError err{};
+	const Anchor found = discover_into(err);
+	if (!found.ok) {
+		g_lastErr = err;
+		return found;
+	}
+
+	g_anchor = found;
+	g_lastErr = {};
+	return g_anchor;
+}
+
+void bind(dynamic::BindingReport& report, lua_State* /*L*/) {
+	if (is_bound()) {
+		return;
+	}
+	const Anchor anchor = get_anchor();
+	if (!anchor.ok) {
+		report.add_failure("null_resource_anchor", g_lastErr.stage, g_lastErr.code, g_lastErr.detail);
+	}
 }
 
 } // namespace dynamic::common::null_resource_anchor

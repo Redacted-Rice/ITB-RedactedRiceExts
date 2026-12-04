@@ -1,0 +1,196 @@
+#include "stdafx.h"
+#include "ach_command_anchor.h"
+#include "../../console/utils/branch_scan.h"
+#include "../../exe_scan.h"
+#include "../../xref_walk.h"
+#include "../../../process.h"
+
+namespace dynamic::common::ach_command_anchor {
+
+namespace {
+
+constexpr const char* kAchNeedle = "ach";
+constexpr std::uint32_t kAchBranchSpan = 0x200u;
+
+Anchor g_anchor{};
+DiscoveryError g_lastErr{};
+
+std::uint32_t next_near_call_site(const ExeImageInfo& exe, std::uint32_t begin, std::uint32_t limit) {
+	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
+	for (std::uint32_t rva = begin; rva + 5 <= limit; ++rva) {
+		if (base[rva] == 0xE8) {
+			return rva;
+		}
+	}
+	return 0;
+}
+
+bool scan_has_lea_disp70(const ExeImageInfo& exe, std::uint32_t begin, std::uint32_t limit) {
+	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
+	for (std::uint32_t rva = begin; rva + 3 < limit; ++rva) {
+		if (base[rva] != 0x8D) {
+			continue;
+		}
+		if (base[rva + 2] == 0x70) {
+			return true;
+		}
+		if (rva + 6 <= limit && base[rva + 2] == 0x70 && base[rva + 3] == 0x00 && base[rva + 4] == 0x00 &&
+		    base[rva + 5] == 0x00) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool cdecl_call_has_large_stack_arg(const ExeImageInfo& exe, std::uint32_t callRva) {
+	if (callRva < 32) {
+		return false;
+	}
+	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
+	int stackWrites = 0;
+	for (std::uint32_t rva = callRva - 32; rva < callRva; ++rva) {
+		if (base[rva] == 0x68 || base[rva] == 0x6A) {
+			++stackWrites;
+		}
+		if (base[rva] == 0xFF && rva + 1 < callRva && (base[rva + 1] == 0x75 || base[rva + 1] == 0x35)) {
+			++stackWrites;
+		}
+	}
+	return stackWrites >= 4;
+}
+
+// Finds add/sync handlers and the profile getter in the ach branch body.
+bool fill_anchor_from_branch(const ExeImageInfo& exe, std::uint32_t branchRva, Anchor& out) {
+	out = {};
+	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
+	const std::uint32_t limit = branchRva + kAchBranchSpan;
+
+	for (std::uint32_t rva = branchRva; rva + 20 < limit; ++rva) {
+		if (base[rva] != 0x6A || base[rva + 1] != 0x01) {
+			continue;
+		}
+		if (!scan_has_lea_disp70(exe, rva + 2, rva + 18)) {
+			continue;
+		}
+		const std::uint32_t call1 = next_near_call_site(exe, rva + 2, rva + 24);
+		if (!call1) {
+			continue;
+		}
+		const std::uint32_t addRva = exe_decode_near_call_rva(exe, call1);
+		if (!exe_match_seh_routine(exe, addRva)) {
+			continue;
+		}
+		const std::uint32_t call2 = next_near_call_site(exe, call1 + 5, call1 + 40);
+		if (!call2) {
+			continue;
+		}
+		const std::uint32_t syncRva = exe_decode_near_call_rva(exe, call2);
+		if (!exe_match_seh_routine(exe, syncRva)) {
+			continue;
+		}
+
+		const std::uint32_t pushOneSiteRva = rva;
+		const std::uint32_t scanMin =
+			(pushOneSiteRva > branchRva + 0xA0) ? (pushOneSiteRva - 0xA0) : branchRva;
+		std::uint32_t profileRva = 0;
+		for (std::uint32_t at = pushOneSiteRva; at > scanMin; --at) {
+			if (base[at] != 0xE8) {
+				if (at == scanMin) {
+					break;
+				}
+				continue;
+			}
+			const std::uint32_t tgt = exe_decode_near_call_rva(exe, at);
+			if (!exe_match_seh_routine(exe, tgt) || tgt == addRva || tgt == syncRva
+			    || !cdecl_call_has_large_stack_arg(exe, at)) {
+				if (at == scanMin) {
+					break;
+				}
+				continue;
+			}
+			profileRva = tgt;
+			break;
+		}
+		if (profileRva == 0) {
+			continue;
+		}
+
+		out.addFn = exe_rva_to_va(exe, addRva);
+		out.syncFn = exe_rva_to_va(exe, syncRva);
+		out.profileGetterFn = exe_rva_to_va(exe, profileRva);
+		return true;
+	}
+	return false;
+}
+
+bool match_ach_command_ref(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*strRva*/, std::uint32_t refRva,
+	void* result) {
+	const ExeImageInfo& exe = *ctx.exe;
+	auto* out = static_cast<Anchor*>(result);
+
+	std::uint32_t branch = 0;
+	if (!dynamic::console::utils::find_console_branch_body(exe, refRva, &branch)) {
+		return false;
+	}
+	if (!scan_has_lea_disp70(exe, branch, branch + kAchBranchSpan)) {
+		return false;
+	}
+	return fill_anchor_from_branch(exe, branch, *out);
+}
+
+Anchor discover_into(DiscoveryError& err) {
+	Anchor found{};
+
+	ExeImageInfo exe{};
+	if (!get_exe_image_info(exe)) {
+		discovery_error_set(err, DiscoveryStage::Exe, "no_process");
+		return found;
+	}
+
+	if (!dynamic::xref_walk::walk_string_command(exe, kAchNeedle, match_ach_command_ref, &found, err)) {
+		return found;
+	}
+
+	found.ok = true;
+	return found;
+}
+
+} // namespace
+
+void reset() {
+	g_anchor = {};
+	g_lastErr = {};
+}
+
+bool is_bound() {
+	return g_anchor.ok;
+}
+
+Anchor get_anchor() {
+	if (g_anchor.ok) {
+		return g_anchor;
+	}
+
+	DiscoveryError err{};
+	const Anchor found = discover_into(err);
+	if (!found.ok) {
+		g_lastErr = err;
+		return found;
+	}
+
+	g_anchor = found;
+	g_lastErr = {};
+	return g_anchor;
+}
+
+void bind(dynamic::BindingReport& report, lua_State* /*L*/) {
+	if (is_bound()) {
+		return;
+	}
+	const Anchor anchor = get_anchor();
+	if (!anchor.ok) {
+		report.add_failure("ach_command_anchor", g_lastErr.stage, g_lastErr.code, g_lastErr.detail);
+	}
+}
+
+} // namespace dynamic::common::ach_command_anchor
