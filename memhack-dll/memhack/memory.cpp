@@ -10,19 +10,36 @@ static bool READ_WRITE = true;
 
 
 // Misc memory functions
-int get_userdata_addr(lua_State * L) {
-	luaL_checktype(L, 1, LUA_TUSERDATA);
-	void*** userdata = (void***)lua_touserdata(L, 1);
-	
-	if (userdata == NULL) {
+std::uintptr_t userdata_addr_at(lua_State* L, int index) {
+	luaL_checktype(L, index, LUA_TUSERDATA);
+	void*** userdata = reinterpret_cast<void***>(lua_touserdata(L, index));
+	if (userdata == nullptr) {
 		luaL_error(L, "invalid userdata");
-		
 	}
-	
-	size_t addr = (size_t)userdata[0][2];
-	lua_pushinteger(L, addr);
+	return static_cast<std::uintptr_t>(reinterpret_cast<size_t>(userdata[0][2]));
+}
+
+std::uintptr_t userdata_addr_from_global(lua_State* L, const char* globalName) {
+	if (!globalName || globalName[0] == '\0') {
+		return 0;
+	}
+	lua_getglobal(L, globalName);
+	if (!lua_isuserdata(L, -1)) {
+		lua_pop(L, 1);
+		return 0;
+	}
+	void*** userdata = reinterpret_cast<void***>(lua_touserdata(L, -1));
+	lua_pop(L, 1);
+	if (userdata == nullptr || userdata[0] == nullptr) {
+		return 0;
+	}
+	return static_cast<std::uintptr_t>(reinterpret_cast<size_t>(userdata[0][2]));
+}
+
+int get_userdata_addr(lua_State* L) {
+	const std::uintptr_t addr = userdata_addr_at(L, 1);
+	lua_pushinteger(L, static_cast<lua_Integer>(addr));
 	return 1;
-	
 }
 
 // Optional second argument: allocation size in bytes including the null terminator

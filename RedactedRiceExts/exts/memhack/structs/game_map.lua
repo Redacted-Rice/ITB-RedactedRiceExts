@@ -1,6 +1,9 @@
 -- FWIW I found two ways so far to get GameMap other than Game in lua
 
 local MemhackGameMap = memhack.structManager:define("GameMap", {
+	-- Console commands / map dispatcher layout
+	strategyMap = { offset = 0x4, type = "struct", subType = "GameStrategyMap" },
+	gameplayConsole = { offset = 0x5624, type = "struct", subType = "GameplayConsole" },
 	researchControl = { offset = 0x5674, type = "struct", subType = "ResearchControl", --[[structs don't define setters]] },
 	-- This could be a memedit scan but instead did here as its more annoying
 	-- to calibrate than most scans

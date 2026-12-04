@@ -86,6 +86,8 @@ function memhack:init(mockDll)
 	require(path.."structs/unknown_obj_1")
 	require(path.."structs/board_player")
 	require(path.."structs/board_pawn")
+	require(path.."structs/game_strategy_map")
+	require(path.."structs/gameplay_console")
 	require(path.."structs/game_map")
 	require(path.."structs/board")
 
