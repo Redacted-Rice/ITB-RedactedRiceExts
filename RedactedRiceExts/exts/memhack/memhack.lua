@@ -107,12 +107,11 @@ function memhack:init(mockDll)
 
 	local ok, bindErr = memhack.dll.dynamic:bind()
 	if ok then
-		memhack.dll.dynamic.logLookupResourcePtrBindings()
-		logger.logInfo(SUBMODULE, "Resource lookup bound")
+		logger.logInfo(SUBMODULE, "Dynamic bind completed")
 	elseif bindErr then
-		logger.logError(SUBMODULE, "Failed to fully bind dynamic module: %s", bindErr)
+		logger.logError(SUBMODULE, "Dynamic bind failed: \n%s", bindErr)
 	else
-		logger.logError(SUBMODULE, "Failed to fully bind dynamic module - some functions may be unavailable!")
+		logger.logError(SUBMODULE, "Dynamic bind at init failed for unknown reasons")
 	end
 
 	-- Register events
