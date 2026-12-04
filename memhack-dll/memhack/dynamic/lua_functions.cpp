@@ -7,11 +7,10 @@
 namespace {
 
 int lua_bind(lua_State* L) {
-	std::string err;
-	const bool ok = dynamic::bind(err, L);
-	lua_pushboolean(L, ok ? 1 : 0);
-	if (!ok) {
-		lua_pushstring(L, err.c_str());
+	const dynamic::BindingReport report = dynamic::bind(L);
+	lua_pushboolean(L, report.success() ? 1 : 0);
+	if (!report.success()) {
+		lua_pushstring(L, report.format_errors().c_str());
 		return 2;
 	}
 	return 1;

@@ -192,6 +192,8 @@
     <ClCompile Include="memhack.cpp" />
     <ClCompile Include="memory.cpp" />
     <ClCompile Include="dynamic\bind.cpp" />
+    <ClCompile Include="dynamic\binding_status.cpp" />
+    <ClCompile Include="dynamic\lookup_error.cpp" />
     <ClCompile Include="dynamic\lua_functions.cpp" />
     <ClCompile Include="dynamic\utils.cpp" />
     <ClCompile Include="dynamic\lookup_resource_ptr\lua_functions.cpp" />
@@ -219,6 +221,8 @@
   <ItemGroup>
     <ClInclude Include="memory.h" />
     <ClInclude Include="dynamic\bind.h" />
+    <ClInclude Include="dynamic\binding_status.h" />
+    <ClInclude Include="dynamic\lookup_error.h" />
     <ClInclude Include="dynamic\lua_functions.h" />
     <ClInclude Include="dynamic\utils.h" />
     <ClInclude Include="dynamic\lookup_resource_ptr\scan.h" />

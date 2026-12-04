@@ -1,6 +1,8 @@
 #ifndef LOOKUP_RESOURCE_PTR_RESOLVE_H
 #define LOOKUP_RESOURCE_PTR_RESOLVE_H
 
+#include "../binding_status.h"
+
 #include <cstdint>
 #include <string>
 
@@ -15,7 +17,7 @@ struct Sites {
 	uintptr_t stringAssign = 0;
 };
 
-bool bind(std::string& err, lua_State* L = nullptr);
+void bind(dynamic::BindingReport& report, lua_State* L = nullptr);
 
 bool is_bound();
 
