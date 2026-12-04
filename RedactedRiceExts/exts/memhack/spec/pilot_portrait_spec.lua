@@ -1,0 +1,69 @@
+local specHelper = require("helpers/spec_helper")
+
+describe("Pilot portrait lookup", function()
+	local memhack
+	local Pilot
+
+	setup(function()
+		memhack = specHelper.initMemhack()
+		Pilot = memhack.structs.Pilot
+	end)
+
+	it("binds the mock dynamic module during init", function()
+		assert.is_true(memhack.dll.dynamic.isLookupResourcePtrBound())
+	end)
+
+	it("_findPortraitPaths uses Portrait when set", function()
+		_G.Pilot_PortraitTest = { Portrait = "pilots/custom" }
+		local paths = Pilot._findPortraitPaths("Pilot_PortraitTest")
+		assert.are.equal("portraits/pilots/custom.png", paths.base)
+		assert.are.equal("portraits/pilots/custom_2.png", paths.damaged)
+		_G.Pilot_PortraitTest = nil
+	end)
+
+	it("_findPortraitPaths defaults to portraits/pilots/<id>", function()
+		_G.Pilot_DefaultPath = {}
+		local paths = Pilot._findPortraitPaths("Pilot_DefaultPath")
+		assert.are.equal("portraits/pilots/Pilot_DefaultPath.png", paths.base)
+		_G.Pilot_DefaultPath = nil
+	end)
+
+	it("_portraitFound treats null resource as missing", function()
+		Pilot._nullResource = 0xBEEF
+		assert.is_false(Pilot._portraitFound(0xBEEF))
+		assert.is_false(Pilot._portraitFound(nil))
+		assert.is_true(Pilot._portraitFound(0xCAFE))
+	end)
+
+	it("setPortraits returns false when portrait pointers cannot be resolved", function()
+		local origLookup = Pilot._lookupPortraitPtrs
+		Pilot._lookupPortraitPtrs = function()
+			return nil
+		end
+
+		local pilot = {}
+		assert.is_false(Pilot.setPortraits(pilot, "Pilot_Missing"))
+
+		Pilot._lookupPortraitPtrs = origLookup
+	end)
+
+	it("setPortraits writes portrait pointers when lookup succeeds", function()
+		local written = {}
+		local pilot = {
+			setPortraitBasePtr = function(_, v) written.base = v end,
+			setPortraitDamagedPtr = function(_, v) written.damaged = v end,
+			setPortraitBlinkPtr = function(_, v) written.blink = v end,
+			setPortraitGlarePtr = function(_, v) written.glare = v end,
+		}
+
+		local origLookup = Pilot._lookupPortraitPtrs
+		Pilot._lookupPortraitPtrs = function()
+			return { base = 1, damaged = 2, blink = 3, glare = 4 }
+		end
+
+		assert.is_true(Pilot.setPortraits(pilot, "Pilot_Any"))
+		assert.are.same({ base = 1, damaged = 2, blink = 3, glare = 4 }, written)
+
+		Pilot._lookupPortraitPtrs = origLookup
+	end)
+end)

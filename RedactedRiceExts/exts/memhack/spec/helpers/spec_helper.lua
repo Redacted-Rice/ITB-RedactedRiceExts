@@ -82,7 +82,35 @@ local function createMockDll()
 			getExeBase = function()
 				return 0x00400000
 			end
-		}
+		},
+
+		dynamic = (function()
+			local state = {
+				bound = false,
+				nullResource = 0x0E000001,
+				nextPtr = 0x0E001000,
+			}
+			return {
+				bind = function()
+					state.bound = true
+					return true
+				end,
+				isLookupResourcePtrBound = function()
+					return state.bound
+				end,
+				logLookupResourcePtrBindings = function() end,
+				lookupResourcePtr = function(path)
+					if not state.bound or not path then
+						return nil
+					end
+					if path == "nullResource.png" then
+						return state.nullResource
+					end
+					state.nextPtr = state.nextPtr + 4
+					return state.nextPtr
+				end,
+			}
+		end)(),
 	}
 end
 

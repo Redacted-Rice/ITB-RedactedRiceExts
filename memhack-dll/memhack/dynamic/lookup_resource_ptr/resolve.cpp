@@ -1,9 +1,9 @@
 #include "stdafx.h"
-#include "lookup_resource_ptr.h"
-#include "utils.h"
-#include "resource_lookup_scan.h"
-#include "../log.h"
-#include "../process.h"
+#include "resolve.h"
+#include "scan.h"
+#include "../utils.h"
+#include "../../log.h"
+#include "../../process.h"
 
 #include <cstdint>
 #include <cstring>
@@ -12,14 +12,16 @@
 #include <unordered_set>
 #include <vector>
 
+namespace lookup_resource_ptr {
+
 namespace {
 
-struct ResourceLookupContext {
-	ResourceLookupSites sites{};
+struct Context {
+	Sites sites{};
 	bool bound = false;
 };
 
-ResourceLookupContext g_lookup{};
+Context g_context{};
 
 thread_local std::string g_lastLookupErrorStorage;
 thread_local const char* g_lastLookupError = nullptr;
@@ -125,7 +127,7 @@ bool map_context_ok(uintptr_t mapCtx) {
 
 // FUN_00407e70 (GoG version): void __thiscall(std::string* self, const char* cstr)
 // use asm to setup the registers correctly for the call
-void* invoke_resource_lookup_raw(uintptr_t lookupFn, uintptr_t assignFn, uintptr_t mapCtx, const char* path) {
+void* invoke_raw(uintptr_t lookupFn, uintptr_t assignFn, uintptr_t mapCtx, const char* path) {
 	void* result = nullptr;
 	const char* pathPtr = path;
 	__asm {
@@ -148,11 +150,11 @@ void* invoke_resource_lookup_raw(uintptr_t lookupFn, uintptr_t assignFn, uintptr
 	return result;
 }
 
-void* invoke_resource_lookup_seh(uintptr_t lookupFn, uintptr_t assignFn, uintptr_t mapCtx, const char* path) {
+void* invoke_seh(uintptr_t lookupFn, uintptr_t assignFn, uintptr_t mapCtx, const char* path) {
 	void* result = nullptr;
 	g_last_invoke_exception = 0;
 	__try {
-		result = invoke_resource_lookup_raw(lookupFn, assignFn, mapCtx, path);
+		result = invoke_raw(lookupFn, assignFn, mapCtx, path);
 	}
 	__except (EXCEPTION_EXECUTE_HANDLER) {
 		g_last_invoke_exception = GetExceptionCode();
@@ -184,7 +186,7 @@ void push_path_variants(const std::string& path, std::vector<std::string>& out) 
 	}
 }
 
-void set_lookup_error(const char* err) {
+void set_error(const char* err) {
 	if (!err) {
 		g_lastLookupErrorStorage.clear();
 		g_lastLookupError = nullptr;
@@ -194,17 +196,17 @@ void set_lookup_error(const char* err) {
 	g_lastLookupError = g_lastLookupErrorStorage.c_str();
 }
 
-void set_lookup_error(const std::string& err) {
+void set_error(const std::string& err) {
 	g_lastLookupErrorStorage = err;
 	g_lastLookupError = g_lastLookupErrorStorage.c_str();
 }
 
-const char* lookup_last_error() {
+const char* last_error() {
 	return g_lastLookupError;
 }
 
 // Tries to discover the address of all our needed stuff
-bool discover_resource_lookup_sites(ResourceLookupSites& out, std::string& err) {
+bool discover_sites(Sites& out, std::string& err) {
 	ExeImageInfo info{};
 	if (!get_exe_image_info(info)) {
 		err = "no_process";
@@ -268,70 +270,73 @@ bool discover_resource_lookup_sites(ResourceLookupSites& out, std::string& err) 
 	return true;
 }
 
-uintptr_t invoke_resource_lookup_by_path(const char* path, uintptr_t lookupFn, uintptr_t mapCtx, uintptr_t assignFn) {
-	set_lookup_error(nullptr);
+uintptr_t invoke_by_path(const char* path, uintptr_t lookupFn, uintptr_t mapCtx, uintptr_t assignFn) {
+	set_error(nullptr);
 	if (!path) {
-		set_lookup_error("null_path");
+		set_error("null_path");
 		return 0;
 	}
 	if (lookupFn == 0 || !is_readable(lookupFn, 1)) {
-		set_lookup_error("bad_lookup_fn");
+		set_error("bad_lookup_fn");
 		return 0;
 	}
 	if (mapCtx == 0) {
-		set_lookup_error("missing_map_context");
+		set_error("missing_map_context");
 		return 0;
 	}
 	if (assignFn == 0 || !is_readable(assignFn, 1)) {
-		set_lookup_error("bad_string_assign");
+		set_error("bad_string_assign");
 		return 0;
 	}
 	if (!map_context_ok(mapCtx)) {
-		set_lookup_error("map_not_readable");
+		set_error("map_not_readable");
 		return 0;
 	}
 
-	const void* result = invoke_resource_lookup_seh(lookupFn, assignFn, mapCtx, path);
+	const void* result = invoke_seh(lookupFn, assignFn, mapCtx, path);
 	if (result == nullptr) {
 		if (g_last_invoke_exception != 0) {
-			set_lookup_error(std::string("invoke_exception_0x") + std::to_string(g_last_invoke_exception));
+			set_error(std::string("invoke_exception_0x") + std::to_string(g_last_invoke_exception));
 		} else {
-			set_lookup_error("invoke_failed");
+			set_error("invoke_failed");
 		}
 		return 0;
 	}
 	const uintptr_t addr = reinterpret_cast<uintptr_t>(result);
 	if (addr == 0) {
-		set_lookup_error("not_in_cache");
+		set_error("not_in_cache");
 	}
 	return addr;
 }
 
 } // namespace
 
-// Attempt to bind the resource lookup data
-bool bind_resource_lookup(std::string& err, lua_State* L) {
-	if (g_lookup.bound) {
+bool bind(std::string& err, lua_State* L) {
+	if (g_context.bound) {
 		return true;
 	}
-	ResourceLookupSites sites{};
-	if (!discover_resource_lookup_sites(sites, err)) {
+	Sites sites{};
+	if (!discover_sites(sites, err)) {
 		if (L) {
 			log(L, std::string("[ResourceLookup] discover failed: ") + err);
 		}
 		return false;
 	}
-	g_lookup.sites = sites;
-	g_lookup.bound = true;
+	g_context.sites = sites;
+	g_context.bound = true;
 	return true;
 }
 
-const ResourceLookupSites* resource_lookup_bound_sites() {
-	return g_lookup.bound ? &g_lookup.sites : nullptr;
+bool is_bound() {
+	return g_context.bound;
 }
 
-void resource_lookup_log_bound_sites(lua_State* L) {
-	const ResourceLookupSites* sites = resource_lookup_bound_sites();
+const Sites* bound_sites() {
+	return g_context.bound ? &g_context.sites : nullptr;
+}
+
+void log_bound_sites(lua_State* L) {
+	const Sites* sites = bound_sites();
 	if (!sites) {
 		return;
 	}
@@ -342,31 +347,25 @@ void resource_lookup_log_bound_sites(lua_State* L) {
 	log(L, msg);
 }
 
-uintptr_t lookup_resource_ptr_internal(lua_State* L, const char* path) {
-	if (!resource_lookup_bound_sites()) {
-		std::string bindErr;
-		if (!bind_resource_lookup(bindErr, L)) {
-			set_lookup_error(bindErr);
-			if (L) {
-				log(L, std::string("[ResourceLookup] bind failed: ") + bindErr);
-			}
-			return 0;
-		}
+uintptr_t by_path(lua_State* L, const char* path) {
+	if (!is_bound()) {
+		set_error("not_bound");
 		if (L) {
-			resource_lookup_log_bound_sites(L);
+			log(L, "[ResourceLookup] invoke skipped: lookup resource ptr not bound");
 		}
+		return 0;
 	}
 
-	const ResourceLookupSites* sites = resource_lookup_bound_sites();
+	const Sites* sites = bound_sites();
 	if (!sites) {
-		set_lookup_error("not_bound");
+		set_error("not_bound");
 		return 0;
 	}
 
 	std::vector<std::string> candidates;
 	push_path_variants(path, candidates);
 	for (const std::string& candidate : candidates) {
-		const uintptr_t addr = invoke_resource_lookup_by_path(
+		const uintptr_t addr = invoke_by_path(
 			candidate.c_str(),
 			sites->lookupFn,
 			sites->mapContext,
@@ -375,19 +374,21 @@ uintptr_t lookup_resource_ptr_internal(lua_State* L, const char* path) {
 			return addr;
 		}
 		if (L) {
-			const char* err = lookup_last_error() ? lookup_last_error() : "unknown";
+			const char* err = last_error() ? last_error() : "unknown";
 			log(L, std::string("[ResourceLookup] miss candidate=") + candidate + " err=" + err);
 		}
 	}
-	if (!lookup_last_error()) {
-		set_lookup_error("not_in_cache");
+	if (!last_error()) {
+		set_error("not_in_cache");
 	}
 	if (L) {
 		std::ostringstream summary;
 		summary << "[ResourceLookup] lookup failed path=" << (path ? path : "(null)")
-			<< " err=" << (lookup_last_error() ? lookup_last_error() : "not_in_cache");
+			<< " err=" << (last_error() ? last_error() : "not_in_cache");
 		summary << " tried=" << candidates.size();
 		log(L, summary.str());
 	}
 	return 0;
 }
+
+} // namespace lookup_resource_ptr
