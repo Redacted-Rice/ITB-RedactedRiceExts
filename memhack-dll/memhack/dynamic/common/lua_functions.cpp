@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "lua_functions.h"
 #include "string_ctor.h"
+#include "game_profile_getter.h"
 
 namespace dynamic::common {
 
@@ -18,6 +19,7 @@ void log_bound_sites(lua_State* L) {
 		return;
 	}
 	string_ctor::log_bound_sites(L);
+	game_profile_getter::log_bound_sites(L);
 }
 
 void add_lua_functions(lua_State* L) {

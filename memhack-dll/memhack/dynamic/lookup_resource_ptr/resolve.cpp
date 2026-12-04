@@ -1,9 +1,10 @@
 #include "stdafx.h"
 #include "resolve.h"
 #include "../binding_status.h"
+#include "../common/anchors/null_resource_anchor.h"
 #include "../common/string_ctor.h"
 #include "../exe_scan.h"
-#include "../lookup_error.h"
+#include "../invoke_error.h"
 #include "../../log.h"
 
 #include <cstdint>
@@ -65,8 +66,7 @@ void* invoke_seh(uintptr_t lookupFn, uintptr_t mapCtx, const char* path) {
 	__try {
 		result = invoke_raw(lookupFn, mapCtx, path);
 	}
-	__except (EXCEPTION_EXECUTE_HANDLER) {
-		dynamic::set_lookup_invoke_exception(static_cast<std::uint32_t>(GetExceptionCode()));
+	__except (dynamic::invoke_seh_filter(GetExceptionInformation())) {
 		return nullptr;
 	}
 	return result;
@@ -97,75 +97,73 @@ void push_path_variants(const std::string& path, std::vector<std::string>& out) 
 
 // Tries to discover the address of all our needed stuff
 bool discover_sites(Sites& out, std::string& err) {
-	if (!dynamic::common::string_ctor::is_bound()) {
-		discovery_fail(err, DiscoveryStage::Validate, "string_ctor_not_bound");
+	if (!dynamic::common::null_resource_anchor::is_bound()) {
+		discovery_fail(err, DiscoveryStage::Validate, "null_resource_anchor_not_bound");
 		return false;
 	}
-
-	const uintptr_t initAddr = dynamic::common::string_ctor::init_fn();
-	const uintptr_t resolverAddr = dynamic::common::string_ctor::resolver_fn();
-	const uintptr_t imageBase = dynamic::common::string_ctor::image_base();
-	if (initAddr == 0 || resolverAddr == 0 || imageBase == 0) {
-		discovery_fail(err, DiscoveryStage::Validate, "null_resource_sites_missing");
+	const dynamic::common::null_resource_anchor::Anchor anchor =
+		dynamic::common::null_resource_anchor::get_anchor();
+	if (!anchor.ok) {
+		discovery_fail(err, DiscoveryStage::Validate, "null_resource_anchor_not_bound");
 		return false;
 	}
-	if (!is_readable(resolverAddr, 16)) {
+	if (!is_readable(anchor.resolverFn, 16)) {
 		discovery_fail(err, DiscoveryStage::Validate, "routine_not_readable");
 		return false;
 	}
 
-	const uintptr_t mapCtx = discover_map_context(initAddr, resolverAddr, imageBase);
+	const uintptr_t mapCtx = discover_map_context(anchor.initFn, anchor.resolverFn, anchor.imageBase);
 	if (mapCtx == 0) {
 		discovery_fail(err, DiscoveryStage::Validate, "map_context_not_found");
 		return false;
 	}
 
-	out.lookupFn = resolverAddr;
-	out.initAddr = initAddr;
+	out.lookupFn = anchor.resolverFn;
+	out.initAddr = anchor.initFn;
 	out.mapContext = mapCtx;
 	return true;
 }
 
 uintptr_t invoke_by_path(const char* path, uintptr_t lookupFn, uintptr_t mapCtx) {
-	dynamic::set_lookup_error(nullptr);
+	dynamic::clear_invoke_state();
 	if (!path) {
-		dynamic::set_lookup_error("null_path");
+		dynamic::set_invoke_error("null_path");
 		return 0;
 	}
 	if (lookupFn == 0 || !is_readable(lookupFn, 1)) {
-		dynamic::set_lookup_error("bad_lookup_fn");
+		dynamic::set_invoke_error("bad_lookup_fn");
 		return 0;
 	}
 	if (mapCtx == 0) {
-		dynamic::set_lookup_error("missing_map_context");
+		dynamic::set_invoke_error("missing_map_context");
 		return 0;
 	}
 	if (!dynamic::common::string_ctor::is_bound() || !is_readable(dynamic::common::string_ctor::fn(), 1)) {
-		dynamic::set_lookup_error("bad_string_assign");
+		dynamic::set_invoke_error("bad_string_assign");
 		return 0;
 	}
 	if (!map_context_ok(mapCtx)) {
-		dynamic::set_lookup_error("map_not_readable");
+		dynamic::set_invoke_error("map_not_readable");
 		return 0;
 	}
 
 	const void* result = invoke_seh(lookupFn, mapCtx, path);
 	if (result == nullptr) {
-		if (!dynamic::lookup_last_error()) {
-			dynamic::set_lookup_error("invoke_failed");
+		if (!dynamic::invoke_last_error()) {
+			dynamic::set_invoke_error("invoke_failed");
 		}
 		return 0;
 	}
 	const uintptr_t addr = reinterpret_cast<uintptr_t>(result);
 	if (addr == 0) {
-		dynamic::set_lookup_error("not_in_cache");
+		dynamic::set_invoke_error("not_in_cache");
 	}
 	return addr;
 }
 
 } // namespace
 
-void bind(dynamic::BindingReport& report, lua_State* L) {
+void bind(dynamic::BindingReport& report, lua_State* /*L*/) {
 	if (g_context.bound) {
 		return;
 	}
@@ -205,14 +203,9 @@ void log_bound_sites(lua_State* L) {
 }
 
 uintptr_t by_path(lua_State* L, const char* path) {
-	if (!is_bound()) {
-		dynamic::set_lookup_error("not_bound");
-		return 0;
-	}
-
 	const Sites* sites = bound_sites();
 	if (!sites) {
-		dynamic::set_lookup_error("not_bound");
+		dynamic::set_invoke_error("not_bound");
 		return 0;
 	}
 
@@ -227,17 +220,17 @@ uintptr_t by_path(lua_State* L, const char* path) {
 			return addr;
 		}
 		if (L) {
-			const char* err = dynamic::lookup_last_error() ? dynamic::lookup_last_error() : "unknown";
+			const char* err = dynamic::invoke_last_error() ? dynamic::invoke_last_error() : "unknown";
 			log(L, std::string("[ResourceLookup] miss candidate=") + candidate + " err=" + err);
 		}
 	}
-	if (!dynamic::lookup_last_error()) {
-		dynamic::set_lookup_error("not_in_cache");
+	if (!dynamic::invoke_last_error()) {
+		dynamic::set_invoke_error("not_in_cache");
 	}
 	if (L) {
 		std::ostringstream summary;
 		summary << "[ResourceLookup] lookup failed path=" << (path ? path : "(null)")
-			<< " err=" << (dynamic::lookup_last_error() ? dynamic::lookup_last_error() : "not_in_cache");
+			<< " err=" << (dynamic::invoke_last_error() ? dynamic::invoke_last_error() : "not_in_cache");
 		summary << " tried=" << candidates.size();
 		log(L, summary.str());
 	}
