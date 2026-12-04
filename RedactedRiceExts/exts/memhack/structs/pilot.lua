@@ -243,7 +243,7 @@ function Pilot._lookupResourcePtr(path)
 	if not path then
 		return nil
 	end
-	return memhack.dll.lookup.invokeLookupResourcePtr(path)
+	return memhack.dll.dynamic.lookupResourcePtr(path)
 end
 
 -- Missing portrait paths resolve to nullResource.png via engine lookup
