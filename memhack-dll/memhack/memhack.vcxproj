@@ -196,6 +196,8 @@
     <ClCompile Include="dynamic\lookup_error.cpp" />
     <ClCompile Include="dynamic\lua_functions.cpp" />
     <ClCompile Include="dynamic\exe_scan.cpp" />
+    <ClCompile Include="dynamic\common\null_resource_anchor.cpp" />
+    <ClCompile Include="dynamic\common\string_ctor.cpp" />
     <ClCompile Include="dynamic\lookup_resource_ptr\lua_functions.cpp" />
     <ClCompile Include="dynamic\lookup_resource_ptr\resolve.cpp" />
     <ClCompile Include="process.cpp" />
@@ -224,6 +226,8 @@
     <ClInclude Include="dynamic\lookup_error.h" />
     <ClInclude Include="dynamic\lua_functions.h" />
     <ClInclude Include="dynamic\exe_scan.h" />
+    <ClInclude Include="dynamic\common\null_resource_anchor.h" />
+    <ClInclude Include="dynamic\common\string_ctor.h" />
     <ClInclude Include="dynamic\lookup_resource_ptr\resolve.h" />
     <ClInclude Include="dynamic\lookup_resource_ptr\lua_functions.h" />
     <ClInclude Include="process.h" />
