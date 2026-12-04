@@ -195,9 +195,8 @@
     <ClCompile Include="dynamic\binding_status.cpp" />
     <ClCompile Include="dynamic\lookup_error.cpp" />
     <ClCompile Include="dynamic\lua_functions.cpp" />
-    <ClCompile Include="dynamic\utils.cpp" />
+    <ClCompile Include="dynamic\exe_scan.cpp" />
     <ClCompile Include="dynamic\lookup_resource_ptr\lua_functions.cpp" />
-    <ClCompile Include="dynamic\lookup_resource_ptr\scan.cpp" />
     <ClCompile Include="dynamic\lookup_resource_ptr\resolve.cpp" />
     <ClCompile Include="process.cpp" />
     <ClCompile Include="dllmain.cpp" />
@@ -224,8 +223,7 @@
     <ClInclude Include="dynamic\binding_status.h" />
     <ClInclude Include="dynamic\lookup_error.h" />
     <ClInclude Include="dynamic\lua_functions.h" />
-    <ClInclude Include="dynamic\utils.h" />
-    <ClInclude Include="dynamic\lookup_resource_ptr\scan.h" />
+    <ClInclude Include="dynamic\exe_scan.h" />
     <ClInclude Include="dynamic\lookup_resource_ptr\resolve.h" />
     <ClInclude Include="dynamic\lookup_resource_ptr\lua_functions.h" />
     <ClInclude Include="process.h" />
