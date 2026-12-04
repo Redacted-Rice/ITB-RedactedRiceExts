@@ -1,14 +1,12 @@
 #include "stdafx.h"
 #include "resolve.h"
-#include "scan.h"
 #include "../binding_status.h"
+#include "../exe_scan.h"
 #include "../lookup_error.h"
-#include "../utils.h"
 #include "../../log.h"
 #include "../../process.h"
 
 #include <cstdint>
-#include <cstring>
 #include <sstream>
 #include <string>
 #include <unordered_set>
@@ -82,17 +80,18 @@ uintptr_t discover_string_assign(uintptr_t initAddr, uintptr_t resolverAddr, uin
 	return 0;
 }
 
-// Find the unique functions that reference our nullResource.png string
-std::vector<uintptr_t> unique_function_starts(const std::vector<uintptr_t>& stringAddrs,
-	uintptr_t textStart, uintptr_t imageBase, uintptr_t textStartScan, size_t textSize) {
+std::vector<uintptr_t> unique_function_starts(const ExeImageInfo& info, const std::vector<uintptr_t>& stringAddrs) {
 	std::unordered_set<uintptr_t> seen;
 	std::vector<uintptr_t> out;
 	for (uintptr_t strAddr : stringAddrs) {
-		const uint32_t value = static_cast<uint32_t>(strAddr);
-		auto xrefs = find_imm32_in_range(textStartScan, textSize, value);
-		for (uintptr_t xref : xrefs) {
-			const uintptr_t fn = guess_function_start(xref, textStart, imageBase);
-			if (fn != 0 && seen.insert(fn).second) {
+		const auto xrefs = exe_text_imm32_va_refs(info, static_cast<std::uint32_t>(strAddr));
+		for (std::uint32_t refRva : xrefs) {
+			const std::uint32_t fnRva = exe_guess_function_start_rva(info, refRva);
+			if (fnRva == 0) {
+				continue;
+			}
+			const uintptr_t fn = exe_rva_to_va(info, fnRva);
+			if (seen.insert(fn).second) {
 				out.push_back(fn);
 			}
 		}
@@ -102,10 +101,12 @@ std::vector<uintptr_t> unique_function_starts(const std::vector<uintptr_t>& stri
 
 // We should find exactly two xrefs: classify init (calls resolver) and lookup entry (called from init).
 // One calls the other which is how we can distinguish the two.
-bool classify_init_lookup_pair(uintptr_t funcA, uintptr_t funcB, uintptr_t textEnd,
+bool classify_init_lookup_pair(const ExeImageInfo& info, uintptr_t funcA, uintptr_t funcB,
 	uintptr_t& initAddr, uintptr_t& resolverAddr) {
-	const bool aCallsB = function_body_calls_target(funcA, kFuncScan, textEnd, funcB);
-	const bool bCallsA = function_body_calls_target(funcB, kFuncScan, textEnd, funcA);
+	const std::uint32_t rvaA = exe_va_to_rva(info, funcA);
+	const std::uint32_t rvaB = exe_va_to_rva(info, funcB);
+	const bool aCallsB = exe_text_body_calls_va(info, rvaA, kFuncScan, funcB);
+	const bool bCallsA = exe_text_body_calls_va(info, rvaB, kFuncScan, funcA);
 	if (bCallsA && !aCallsB) {
 		initAddr = funcB;
 		resolverAddr = funcA;
@@ -187,41 +188,37 @@ void push_path_variants(const std::string& path, std::vector<std::string>& out) 
 bool discover_sites(Sites& out, std::string& err) {
 	ExeImageInfo info{};
 	if (!get_exe_image_info(info)) {
-		discovery_fail(err, DiscoveryStage::Image, "no_process");
+		discovery_fail(err, DiscoveryStage::Exe, "no_process");
 		return false;
 	}
 
-	const ExeImageSection* text = find_exe_section(info, ".text");
-	if (!text) {
-		discovery_fail(err, DiscoveryStage::Image, "no_text");
+	if (!exe_text_section(info)) {
+		discovery_fail(err, DiscoveryStage::Exe, "no_text");
 		return false;
 	}
 
-	const size_t needleLen = strlen(kNullResourceNeedle);
-	std::vector<uintptr_t> strings;
-	const ExeImageSection* rdata = find_exe_section(info, ".rdata");
-	if (rdata) {
-		strings = find_string_in_range(rdata->start, rdata->virtualSize, kNullResourceNeedle, needleLen);
-	}
+	const std::vector<uintptr_t> strings = exe_find_cstr_addrs(info, kNullResourceNeedle);
 	if (strings.empty()) {
-		strings = find_string_in_range(info.base, info.size, kNullResourceNeedle, needleLen);
-	}
-	if (strings.empty()) {
-		discovery_fail(err, DiscoveryStage::String, "string_not_found", "nullResource.png");
+		discovery_fail(err, DiscoveryStage::String, "string_not_found",
+			"nullResource.png; .rdata + full image");
 		return false;
 	}
 
-	const std::vector<uintptr_t> funcs = unique_function_starts(
-		strings, text->start, info.base, text->start, text->virtualSize);
-	if (funcs.size() != 2) {
-		discovery_fail(err, DiscoveryStage::Disambiguate, "null_resource_function_count",
+	const std::vector<uintptr_t> funcs = unique_function_starts(info, strings);
+	if (funcs.size() < 2) {
+		discovery_fail(err, DiscoveryStage::Disambiguate, "too_few_functions",
+			"xref count=" + std::to_string(funcs.size()));
+		return false;
+	}
+	if (funcs.size() > 2) {
+		discovery_fail(err, DiscoveryStage::Disambiguate, "too_many_functions",
 			"xref count=" + std::to_string(funcs.size()));
 		return false;
 	}
 
 	uintptr_t initAddr = 0;
 	uintptr_t resolverAddr = 0;
-	if (!classify_init_lookup_pair(funcs[0], funcs[1], text->end, initAddr, resolverAddr)) {
+	if (!classify_init_lookup_pair(info, funcs[0], funcs[1], initAddr, resolverAddr)) {
 		discovery_fail(err, DiscoveryStage::Disambiguate, "ambiguous_call_graph");
 		return false;
 	}
