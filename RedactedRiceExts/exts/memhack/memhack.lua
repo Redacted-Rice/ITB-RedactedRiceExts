@@ -110,19 +110,18 @@ function memhack:init(mockDll)
 	self._subobjects.stateTracker:wrapHooksToUpdateStateTrackers()
 	self._subobjects.skillCoreSync:init()
 
-	self:bindDll()
+	local ok, bindErr = memhack.dll.dynamic:bind()
+	if ok then
+		memhack.dll.dynamic.logLookupResourcePtrBindings()
+		logger.logInfo(SUBMODULE, "Resource lookup bound")
+	elseif bindErr then
+		logger.logError(SUBMODULE, "Failed to fully bind dynamic module: %s", bindErr)
+	else
+		logger.logError(SUBMODULE, "Failed to fully bind dynamic module - some functions may be unavailable!")
+	end
 
 	-- Register events
 	self:addEvents()
-end
-
-function memhack:bindDll()
-	local ok, err = self.dll.lookup.bindLookupResourcePtr()
-	if ok then
-		logger.logInfo(SUBMODULE, "Resource lookup bound")
-	else
-		logger.logWarn(SUBMODULE, "Resource lookup bind at init failed: %s", tostring(err))
-	end
 end
 
 -- TODO: Later expose apis instead of subobjects
