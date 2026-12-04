@@ -1,15 +1,14 @@
 #include "stdafx.h"
 #include "resolve.h"
 #include "../binding_status.h"
+#include "../common/string_ctor.h"
 #include "../exe_scan.h"
 #include "../lookup_error.h"
 #include "../../log.h"
-#include "../../process.h"
 
 #include <cstdint>
 #include <sstream>
 #include <string>
-#include <unordered_set>
 #include <vector>
 
 namespace lookup_resource_ptr {
@@ -23,11 +22,7 @@ struct Context {
 
 Context g_context{};
 
-// Primary anchor for searching for the function and data. Everything
-// else is determiend based on this address and pattern matching
-constexpr const char* kNullResourceNeedle = "nullResource.png";
 constexpr size_t kInitScan = 0x600;
-constexpr size_t kFuncScan = 0x900;
 
 // Tries to pull out the map storing all the resources from the code
 // Looks for the map address being passed to the lookup function by the
@@ -53,106 +48,22 @@ uintptr_t discover_map_context(uintptr_t initAddr, uintptr_t resolverAddr, uintp
 	return 0;
 }
 
-// Tries to pull out the string assing function from the code
-// Walk init backward from the resolver call. First other E8 is string assign (FUN_00407e70 on GOG).
-uintptr_t discover_string_assign(uintptr_t initAddr, uintptr_t resolverAddr, uintptr_t imageBase) {
-	size_t resolverOff = static_cast<size_t>(-1);
-	for (size_t off = 0; off + 5 <= kInitScan; ++off) {
-		if (is_near_call_to(initAddr + off, resolverAddr, imageBase)) {
-			resolverOff = off;
-			break;
-		}
-	}
-	if (resolverOff == static_cast<size_t>(-1)) {
-		return 0;
-	}
-	for (size_t off = resolverOff; off > 0; --off) {
-		const uintptr_t at = initAddr + off - 1;
-		uint8_t op = 0;
-		if (!read_u8(at, op) || op != 0xE8) {
-			continue;
-		}
-		const uintptr_t target = call_target_at(at);
-		if (target != 0 && !same_code_addr(target, resolverAddr, imageBase)) {
-			return target;
-		}
-	}
-	return 0;
-}
-
-std::vector<uintptr_t> unique_function_starts(const ExeImageInfo& info, const std::vector<uintptr_t>& stringAddrs) {
-	std::unordered_set<uintptr_t> seen;
-	std::vector<uintptr_t> out;
-	for (uintptr_t strAddr : stringAddrs) {
-		const auto xrefs = exe_text_imm32_va_refs(info, static_cast<std::uint32_t>(strAddr));
-		for (std::uint32_t refRva : xrefs) {
-			const std::uint32_t fnRva = exe_guess_function_start_rva(info, refRva);
-			if (fnRva == 0) {
-				continue;
-			}
-			const uintptr_t fn = exe_rva_to_va(info, fnRva);
-			if (seen.insert(fn).second) {
-				out.push_back(fn);
-			}
-		}
-	}
-	return out;
-}
-
-// We should find exactly two xrefs: classify init (calls resolver) and lookup entry (called from init).
-// One calls the other which is how we can distinguish the two.
-bool classify_init_lookup_pair(const ExeImageInfo& info, uintptr_t funcA, uintptr_t funcB,
-	uintptr_t& initAddr, uintptr_t& resolverAddr) {
-	const std::uint32_t rvaA = exe_va_to_rva(info, funcA);
-	const std::uint32_t rvaB = exe_va_to_rva(info, funcB);
-	const bool aCallsB = exe_text_body_calls_va(info, rvaA, kFuncScan, funcB);
-	const bool bCallsA = exe_text_body_calls_va(info, rvaB, kFuncScan, funcA);
-	if (bCallsA && !aCallsB) {
-		initAddr = funcB;
-		resolverAddr = funcA;
-		return true;
-	}
-	if (aCallsB && !bCallsA) {
-		initAddr = funcA;
-		resolverAddr = funcB;
-		return true;
-	}
-	return false;
-}
-
 bool map_context_ok(uintptr_t mapCtx) {
 	return mapCtx != 0 && is_readable(mapCtx, sizeof(uintptr_t));
 }
 
-// FUN_00407e70 (GoG version): void __thiscall(std::string* self, const char* cstr)
-// use asm to setup the registers correctly for the call
-void* invoke_raw(uintptr_t lookupFn, uintptr_t assignFn, uintptr_t mapCtx, const char* path) {
-	void* result = nullptr;
-	const char* pathPtr = path;
-	__asm {
-		push ebx
-		push esi
-		push edi
-		sub esp, 0x18
-		mov ecx, esp
-		push pathPtr
-		mov eax, assignFn
-		call eax
-		mov ecx, mapCtx
-		mov eax, lookupFn
-		call eax
-		mov result, eax
-		pop edi
-		pop esi
-		pop ebx
-	}
-	return result;
+using ResourceLookupFn = void*(__thiscall*)(void* mapCtx);
+
+void* invoke_raw(uintptr_t lookupFn, uintptr_t mapCtx, const char* path) {
+	alignas(4) std::uint8_t strBuf[dynamic::common::string_ctor::kStackBytes]{};
+	dynamic::common::string_ctor::from_cstr_bound(strBuf, path);
+	return reinterpret_cast<ResourceLookupFn>(lookupFn)(reinterpret_cast<void*>(mapCtx));
 }
 
-void* invoke_seh(uintptr_t lookupFn, uintptr_t assignFn, uintptr_t mapCtx, const char* path) {
+void* invoke_seh(uintptr_t lookupFn, uintptr_t mapCtx, const char* path) {
 	void* result = nullptr;
 	__try {
-		result = invoke_raw(lookupFn, assignFn, mapCtx, path);
+		result = invoke_raw(lookupFn, mapCtx, path);
 	}
 	__except (EXCEPTION_EXECUTE_HANDLER) {
 		dynamic::set_lookup_invoke_exception(static_cast<std::uint32_t>(GetExceptionCode()));
@@ -186,67 +97,36 @@ void push_path_variants(const std::string& path, std::vector<std::string>& out) 
 
 // Tries to discover the address of all our needed stuff
 bool discover_sites(Sites& out, std::string& err) {
-	ExeImageInfo info{};
-	if (!get_exe_image_info(info)) {
-		discovery_fail(err, DiscoveryStage::Exe, "no_process");
+	if (!dynamic::common::string_ctor::is_bound()) {
+		discovery_fail(err, DiscoveryStage::Validate, "string_ctor_not_bound");
 		return false;
 	}
 
-	if (!exe_text_section(info)) {
-		discovery_fail(err, DiscoveryStage::Exe, "no_text");
+	const uintptr_t initAddr = dynamic::common::string_ctor::init_fn();
+	const uintptr_t resolverAddr = dynamic::common::string_ctor::resolver_fn();
+	const uintptr_t imageBase = dynamic::common::string_ctor::image_base();
+	if (initAddr == 0 || resolverAddr == 0 || imageBase == 0) {
+		discovery_fail(err, DiscoveryStage::Validate, "null_resource_sites_missing");
+		return false;
+	}
+	if (!is_readable(resolverAddr, 16)) {
+		discovery_fail(err, DiscoveryStage::Validate, "routine_not_readable");
 		return false;
 	}
 
-	const std::vector<uintptr_t> strings = exe_find_cstr_addrs(info, kNullResourceNeedle);
-	if (strings.empty()) {
-		discovery_fail(err, DiscoveryStage::String, "string_not_found",
-			"nullResource.png; .rdata + full image");
-		return false;
-	}
-
-	const std::vector<uintptr_t> funcs = unique_function_starts(info, strings);
-	if (funcs.size() < 2) {
-		discovery_fail(err, DiscoveryStage::Disambiguate, "too_few_functions",
-			"xref count=" + std::to_string(funcs.size()));
-		return false;
-	}
-	if (funcs.size() > 2) {
-		discovery_fail(err, DiscoveryStage::Disambiguate, "too_many_functions",
-			"xref count=" + std::to_string(funcs.size()));
-		return false;
-	}
-
-	uintptr_t initAddr = 0;
-	uintptr_t resolverAddr = 0;
-	if (!classify_init_lookup_pair(info, funcs[0], funcs[1], initAddr, resolverAddr)) {
-		discovery_fail(err, DiscoveryStage::Disambiguate, "ambiguous_call_graph");
-		return false;
-	}
-
-	const uintptr_t mapCtx = discover_map_context(initAddr, resolverAddr, info.base);
+	const uintptr_t mapCtx = discover_map_context(initAddr, resolverAddr, imageBase);
 	if (mapCtx == 0) {
 		discovery_fail(err, DiscoveryStage::Validate, "map_context_not_found");
-		return false;
-	}
-
-	const uintptr_t stringAssign = discover_string_assign(initAddr, resolverAddr, info.base);
-	if (stringAssign == 0) {
-		discovery_fail(err, DiscoveryStage::Validate, "string_assign_not_found");
-		return false;
-	}
-	if (!is_readable(resolverAddr, 16) || !is_readable(stringAssign, 16)) {
-		discovery_fail(err, DiscoveryStage::Validate, "routine_not_readable");
 		return false;
 	}
 
 	out.lookupFn = resolverAddr;
 	out.initAddr = initAddr;
 	out.mapContext = mapCtx;
-	out.stringAssign = stringAssign;
 	return true;
 }
 
-uintptr_t invoke_by_path(const char* path, uintptr_t lookupFn, uintptr_t mapCtx, uintptr_t assignFn) {
+uintptr_t invoke_by_path(const char* path, uintptr_t lookupFn, uintptr_t mapCtx) {
 	dynamic::set_lookup_error(nullptr);
 	if (!path) {
 		dynamic::set_lookup_error("null_path");
@@ -260,7 +140,7 @@ uintptr_t invoke_by_path(const char* path, uintptr_t lookupFn, uintptr_t mapCtx,
 		dynamic::set_lookup_error("missing_map_context");
 		return 0;
 	}
-	if (assignFn == 0 || !is_readable(assignFn, 1)) {
+	if (!dynamic::common::string_ctor::is_bound() || !is_readable(dynamic::common::string_ctor::fn(), 1)) {
 		dynamic::set_lookup_error("bad_string_assign");
 		return 0;
 	}
@@ -269,7 +149,7 @@ uintptr_t invoke_by_path(const char* path, uintptr_t lookupFn, uintptr_t mapCtx,
 		return 0;
 	}
 
-	const void* result = invoke_seh(lookupFn, assignFn, mapCtx, path);
+	const void* result = invoke_seh(lookupFn, mapCtx, path);
 	if (result == nullptr) {
 		if (!dynamic::lookup_last_error()) {
 			dynamic::set_lookup_error("invoke_failed");
@@ -287,6 +167,11 @@ uintptr_t invoke_by_path(const char* path, uintptr_t lookupFn, uintptr_t mapCtx,
 
 void bind(dynamic::BindingReport& report, lua_State* /*L*/) {
 	if (g_context.bound) {
+		return;
+	}
+	if (!dynamic::common::string_ctor::is_bound()) {
+		report.add_failure("lookup_resource_ptr",
+			"not_bound: common string ctor was not bound");
 		return;
 	}
 	Sites sites{};
@@ -315,7 +200,7 @@ void log_bound_sites(lua_State* L) {
 	const std::string msg = std::string("[ResourceLookup] bound lookup=") + std::to_string(sites->lookupFn)
 		+ " init=" + std::to_string(sites->initAddr)
 		+ " map=" + std::to_string(sites->mapContext)
-		+ " assign=" + std::to_string(sites->stringAssign);
+		+ " assign=" + std::to_string(dynamic::common::string_ctor::fn());
 	log(L, msg);
 }
 
@@ -337,8 +222,7 @@ uintptr_t by_path(lua_State* L, const char* path) {
 		const uintptr_t addr = invoke_by_path(
 			candidate.c_str(),
 			sites->lookupFn,
-			sites->mapContext,
-			sites->stringAssign);
+			sites->mapContext);
 		if (addr != 0) {
 			return addr;
 		}
