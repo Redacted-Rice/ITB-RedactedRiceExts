@@ -4,8 +4,12 @@
 
 namespace dynamic {
 
-bool bind(std::string& err, lua_State* L) {
-	return lookup_resource_ptr::bind(err, L);
+BindingReport bind(lua_State* L) {
+	BindingReport report;
+
+	lookup_resource_ptr::bind(report, L);
+
+	return report;
 }
 
 bool is_lookup_resource_ptr_bound() {
