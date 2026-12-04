@@ -1,9 +1,9 @@
 #include "stdafx.h"
 #include "null_resource_anchor.h"
 #include "../exe_scan.h"
+#include "../xref_walk.h"
 
 #include <string>
-#include <unordered_set>
 #include <vector>
 
 namespace dynamic::common::null_resource_anchor {
@@ -14,25 +14,6 @@ namespace {
 // else is determiend based on this address and pattern matching
 constexpr const char* kNullResourceNeedle = "nullResource.png";
 constexpr size_t kFuncScan = 0x900;
-
-std::vector<uintptr_t> unique_function_starts(const ExeImageInfo& exe, const std::vector<uintptr_t>& stringAddrs) {
-	std::unordered_set<uintptr_t> seen;
-	std::vector<uintptr_t> out;
-	for (uintptr_t strAddr : stringAddrs) {
-		const auto xrefs = exe_text_imm32_va_refs(exe, static_cast<std::uint32_t>(strAddr));
-		for (std::uint32_t refRva : xrefs) {
-			const std::uint32_t fnRva = exe_guess_function_start_rva(exe, refRva);
-			if (fnRva == 0) {
-				continue;
-			}
-			const uintptr_t fn = exe_rva_to_va(exe, fnRva);
-			if (seen.insert(fn).second) {
-				out.push_back(fn);
-			}
-		}
-	}
-	return out;
-}
 
 // We should find exactly two xrefs: classify init (calls resolver) and lookup entry (called from init).
 // One calls the other which is how we can distinguish the two.
@@ -62,18 +43,10 @@ bool discover_init_and_resolver(const ExeImageInfo& exe, std::uintptr_t& initFn,
 	initFn = 0;
 	resolverFn = 0;
 
-	if (!exe_text_section(exe)) {
-		discovery_error_set(err, DiscoveryStage::Exe, "no_text");
+	std::vector<std::uintptr_t> funcs{};
+	if (!dynamic::xref_walk::unique_function_vas_for_needle(exe, kNullResourceNeedle, funcs, err)) {
 		return false;
 	}
-
-	const std::vector<uintptr_t> strings = exe_find_cstr_addrs(exe, kNullResourceNeedle);
-	if (strings.empty()) {
-		discovery_error_set(err, DiscoveryStage::String, "string_not_found", "nullResource.png");
-		return false;
-	}
-
-	const std::vector<uintptr_t> funcs = unique_function_starts(exe, strings);
 	if (funcs.size() != 2) {
 		discovery_error_set(err, DiscoveryStage::Disambiguate, "null_resource_function_count",
 		                    "xref count=" + std::to_string(funcs.size()));

@@ -17,6 +17,8 @@ void bind(dynamic::BindingReport& report, lua_State* L = nullptr);
 
 bool is_bound();
 
+void log_bound_sites(lua_State* L);
+
 std::uintptr_t fn();
 
 // Filled during bind from null_resource_anchor (same scan as ctor discovery).

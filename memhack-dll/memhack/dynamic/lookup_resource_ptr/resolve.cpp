@@ -165,7 +165,7 @@ uintptr_t invoke_by_path(const char* path, uintptr_t lookupFn, uintptr_t mapCtx)
 
 } // namespace
 
-void bind(dynamic::BindingReport& report, lua_State* /*L*/) {
+void bind(dynamic::BindingReport& report, lua_State* L) {
 	if (g_context.bound) {
 		return;
 	}
