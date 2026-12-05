@@ -35,18 +35,8 @@ namespace {
 
 using ThiscallVoid = void(__thiscall*)(void* self);
 using ThiscallUInt1 = void(__thiscall*)(void* self, unsigned int arg);
-using StringCtorFromCstr = void(__thiscall*)(void* self, const char* cstr);
 using ProfileGetterFn = void*(__cdecl*)(std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t,
 	std::uint32_t);
-
-constexpr std::size_t kMsStringStackBytes = 0x18;
-
-void invoke_thiscall_1_with_cstr_on_stack(const std::uintptr_t ctorFn, const std::uintptr_t callFn, void* self,
-	const char* cstr) {
-	alignas(4) std::uint8_t buf[kMsStringStackBytes]{};
-	reinterpret_cast<StringCtorFromCstr>(ctorFn)(buf, cstr);
-	reinterpret_cast<ThiscallUInt1>(callFn)(self, 1);
-}
 
 } // namespace
 
@@ -73,8 +63,8 @@ bool guarded_thiscall_1(void* fn, void* self, const std::uint32_t arg) {
 bool guarded_ach_add_with_name(const std::uintptr_t stringCtorFn, void* achAddFn, void* profileAch, const char* name) {
 	clear_invoke_state();
 	__try {
-		invoke_thiscall_1_with_cstr_on_stack(stringCtorFn, reinterpret_cast<std::uintptr_t>(achAddFn), profileAch, name);
-		return true;
+		return dynamic::common::string_ctor::call_thiscall_int_string_1c(
+			reinterpret_cast<std::uintptr_t>(achAddFn), profileAch, stringCtorFn, name) != 0;
 	} __except (invoke_seh_filter(GetExceptionInformation())) {
 		return false;
 	}

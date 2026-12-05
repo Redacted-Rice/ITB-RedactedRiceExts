@@ -45,21 +45,13 @@ bool scan_has_lea_disp70(const ExeImageInfo& exe, std::uint32_t begin, std::uint
 	return false;
 }
 
-bool cdecl_call_has_large_stack_arg(const ExeImageInfo& exe, std::uint32_t callRva) {
-	if (callRva < 32) {
+// Profile getter: call then mov esi/edi/ebx, eax.
+bool looks_like_profile_getter_call(const ExeImageInfo& exe, std::uint32_t callRva) {
+	if (!exe_rva_readable(exe, callRva + 5, 2)) {
 		return false;
 	}
-	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	int stackWrites = 0;
-	for (std::uint32_t rva = callRva - 32; rva < callRva; ++rva) {
-		if (base[rva] == 0x68 || base[rva] == 0x6A) {
-			++stackWrites;
-		}
-		if (base[rva] == 0xFF && rva + 1 < callRva && (base[rva + 1] == 0x75 || base[rva + 1] == 0x35)) {
-			++stackWrites;
-		}
-	}
-	return stackWrites >= 4;
+	const auto* p = reinterpret_cast<const std::uint8_t*>(exe.base) + callRva + 5;
+	return p[0] == 0x8B && (p[1] == 0xF0 || p[1] == 0xF8 || p[1] == 0xD8);
 }
 
 // Finds add/sync handlers and the profile getter in the ach branch body.
@@ -105,7 +97,7 @@ bool fill_anchor_from_branch(const ExeImageInfo& exe, std::uint32_t branchRva, A
 			}
 			const std::uint32_t tgt = exe_decode_near_call_rva(exe, at);
 			if (!exe_match_seh_routine(exe, tgt) || tgt == addRva || tgt == syncRva
-			    || !cdecl_call_has_large_stack_arg(exe, at)) {
+			    || !looks_like_profile_getter_call(exe, at)) {
 				if (at == scanMin) {
 					break;
 				}
