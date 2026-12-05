@@ -83,6 +83,8 @@ function memhack:init(mockDll)
 	require(path.."structs/unknown_obj_1")
 	require(path.."structs/board_player")
 	require(path.."structs/board_pawn")
+	require(path.."structs/game_strategy_map")
+	require(path.."structs/gameplay_console")
 	require(path.."structs/game_map")
 	require(path.."structs/board")
 
@@ -96,8 +98,8 @@ function memhack:init(mockDll)
 	self._subobjects.stateTracker = require(path.."scripts/state_tracker")
 	self._subobjects.skillCoreSync = require(path.."scripts/skill_core_sync")
 	self._subobjects.upgradeMenuTracker = require(path.."scripts/upgrade_menu_tracker")
-	self.stateTracker = self._subobjects.stateTracker
-	self.skillCoreSync = self._subobjects.skillCoreSync
+
+	self:exposeAPI()
 
 	stateTracker = self._subobjects.stateTracker
 	upgradeMenuTracker = self._subobjects.upgradeMenuTracker
@@ -105,8 +107,24 @@ function memhack:init(mockDll)
 	self._subobjects.stateTracker:wrapHooksToUpdateStateTrackers()
 	self._subobjects.skillCoreSync:init()
 
+	local ok, bindErr = memhack.dll.dynamic:bind()
+	if ok then
+		logger.logInfo(SUBMODULE, "Dynamic bind completed")
+	elseif bindErr then
+		logger.logError(SUBMODULE, "Dynamic bind failed: \n%s", bindErr)
+	else
+		logger.logError(SUBMODULE, "Dynamic bind at init failed for unknown reasons")
+	end
+
 	-- Register events
 	self:addEvents()
+end
+
+-- TODO: Later expose apis instead of subobjects
+function memhack:exposeAPI()
+	self.hooks = self._subobjects.hooks
+	self.stateTracker = self._subobjects.stateTracker
+	self.skillCoreSync = self._subobjects.skillCoreSync
 end
 
 function memhack:load()

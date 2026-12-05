@@ -5,6 +5,7 @@
 #include "lua.hpp"
 #include "memory.h"
 #include "process.h"
+#include "dynamic/lua_functions.h"
 #include "scanner/scanner_lua.h"
 
 #define DLLEXPORT __declspec(dllexport)
@@ -23,6 +24,12 @@ extern "C" DLLEXPORT int luaopen_memhack(lua_State* L) {
 	lua_pushstring(L, "process");
 	lua_newtable(L);
 	add_process_functions(L);
+	lua_rawset(L, -3);
+
+	/* ---------------- Add dynamic functions ---------------- */
+	lua_pushstring(L, "dynamic");
+	lua_newtable(L);
+	add_dynamic_functions(L);
 	lua_rawset(L, -3);
 
 	/* ---------------- Add Scanner functions --------------- */

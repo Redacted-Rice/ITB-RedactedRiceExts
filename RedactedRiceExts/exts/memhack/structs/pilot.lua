@@ -50,6 +50,11 @@ end
 
 -- TODO: consider adding a max length for name - 14 for this
 local Pilot = memhack.structManager:define("Pilot", {
+	-- Engine resource cache node pointers (not SDL surfaces)
+	portraitBase = { offset = 0x4, type = "pointer" },
+	portraitDamaged = { offset = 0x8, type = "pointer" },
+	portraitBlink = { offset = 0xC, type = "pointer" },
+	portraitGlare = { offset = 0x10, type = "pointer" },
 	name = { offset = 0x14, type = "struct", subType = "ItBString" },
 	xp = { offset = 0x30, type = "int", hideSetter = true},
 	levelUpXp = { offset = 0x34, type = "int", hideSetter = true},
@@ -70,6 +75,7 @@ local Pilot = memhack.structManager:define("Pilot", {
 
 local itbStrGetterName = memhack.structs.ItBString.makeItBStringGetterName
 
+-- TODO: later: this is incomplete - add the missing fields?
 -- State definition used for tracking changes to pilots via hooks
 Pilot.stateDefinition = {
 	name = itbStrGetterName("name"),
@@ -231,6 +237,67 @@ end
 -- Check if this pilot is currently piloting a mech
 function Pilot:isPiloting()
 	return self:getPawnId() ~= nil
+end
+
+function Pilot._lookupResourcePtr(path)
+	if not path then
+		return nil
+	end
+	return memhack.dll.dynamic.lookupResourcePtr(path)
+end
+
+-- Missing portrait paths resolve to nullResource.png via engine lookup
+Pilot._nullResource = Pilot._lookupResourcePtr("nullResource.png")
+
+function Pilot._portraitFound(addr)
+	return addr ~= nil and addr ~= 0 and addr ~= Pilot._nullResource
+end
+
+function Pilot._findPortraitPaths(pilotId)
+	local def = pilotId and _G[pilotId]
+	local portraitField = def and def.Portrait
+	local portraitPath = portraitField and portraitField ~= "" and ("portraits/" .. portraitField)
+		or ("portraits/pilots/" .. pilotId)
+	return {
+		base = portraitPath .. ".png",
+		damaged = portraitPath .. "_2.png",
+		blink = portraitPath .. "_blink.png",
+		glare = portraitPath .. "_glare.png",
+	}
+end
+
+function Pilot._lookupPortraitPtrs(pilotId)
+	local spec = Pilot._findPortraitPaths(pilotId)
+	local base = Pilot._lookupResourcePtr(spec.base)
+	if not Pilot._portraitFound(base) then
+		logger.logWarn(SUBMODULE, "_lookupPortraitPtrs(%q) failed: base portrait not found", pilotId)
+		return nil
+	end
+
+	return {
+		base = base,
+		damaged = Pilot._lookupResourcePtr(spec.damaged),
+		blink = Pilot._lookupResourcePtr(spec.blink),
+		glare = Pilot._lookupResourcePtr(spec.glare),
+	}
+end
+
+-- Set live portrait cache pointers from a pilot id (e.g. "Pilot_Rust").
+function Pilot:setPortraits(pilotId)
+	if not pilotId or pilotId == "" then
+		return false
+	end
+
+	local pointers = Pilot._lookupPortraitPtrs(pilotId)
+	if not pointers then
+		return false
+	end
+
+	self:setPortraitBasePtr(pointers.base)
+	self:setPortraitDamagedPtr(pointers.damaged)
+	self:setPortraitBlinkPtr(pointers.blink)
+	self:setPortraitGlarePtr(pointers.glare)
+	return true
 end
 
 -- Convenience getter for level up skill by index

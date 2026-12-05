@@ -1,0 +1,33 @@
+#include "stdafx.h"
+#include "lua_functions.h"
+#include "bind.h"
+#include "common/lua_functions.h"
+#include "lookup_resource_ptr/lua_functions.h"
+#include "console/lua_functions.h"
+#include <string>
+
+namespace {
+
+int lua_bind(lua_State* L) {
+	const dynamic::BindingReport report = dynamic::bind(L);
+	lua_pushboolean(L, report.success() ? 1 : 0);
+	if (!report.success()) {
+		lua_pushstring(L, report.format_errors().c_str());
+		return 2;
+	}
+	return 1;
+}
+
+} // namespace
+
+void add_dynamic_functions(lua_State* L) {
+	lua_pushstring(L, "bind");
+	lua_pushcfunction(L, lua_bind);
+	lua_rawset(L, -3);
+
+	dynamic::common::add_lua_functions(L);
+
+	lookup_resource_ptr::add_lua_functions(L);
+
+	dynamic::console::add_lua_functions(L);
+}

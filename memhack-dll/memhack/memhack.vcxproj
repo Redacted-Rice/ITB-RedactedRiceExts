@@ -100,6 +100,8 @@
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
       <Optimization>Disabled</Optimization>
       <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <SDLCheck>true</SDLCheck>
@@ -120,6 +122,8 @@
       <WarningLevel>Level3</WarningLevel>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
       <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <SDLCheck>true</SDLCheck>
@@ -145,6 +149,8 @@
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
       <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <Optimization>Disabled</Optimization>
@@ -164,6 +170,8 @@
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
       <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <SDLCheck>true</SDLCheck>
@@ -191,6 +199,33 @@
   <ItemGroup>
     <ClCompile Include="memhack.cpp" />
     <ClCompile Include="memory.cpp" />
+    <ClCompile Include="dynamic\bind.cpp" />
+    <ClCompile Include="dynamic\binding_status.cpp" />
+    <ClCompile Include="dynamic\invoke_error.cpp" />
+    <ClCompile Include="dynamic\lua_functions.cpp" />
+    <ClCompile Include="dynamic\exe_scan.cpp" />
+    <ClCompile Include="dynamic\console\utils\branch_scan.cpp" />
+    <ClCompile Include="dynamic\console\utils\discover_helpers.cpp" />
+    <ClCompile Include="dynamic\common\anchors\null_resource_anchor.cpp" />
+    <ClCompile Include="dynamic\common\anchors\ach_command_anchor.cpp" />
+    <ClCompile Include="dynamic\common\lua_functions.cpp" />
+    <ClCompile Include="dynamic\common\string_ctor.cpp" />
+    <ClCompile Include="dynamic\common\game_profile_getter.cpp" />
+    <ClCompile Include="dynamic\xref_walk.cpp" />
+    <ClCompile Include="dynamic\console\console.cpp" />
+    <ClCompile Include="dynamic\console\lua_functions.cpp" />
+    <ClCompile Include="dynamic\console\utils\invoke_helpers.cpp" />
+    <ClCompile Include="dynamic\console\command_ach.cpp" />
+    <ClCompile Include="dynamic\console\command_boss.cpp" />
+    <ClCompile Include="dynamic\console\command_explore.cpp" />
+    <ClCompile Include="dynamic\console\command_final.cpp" />
+    <ClCompile Include="dynamic\console\command_leave.cpp" />
+    <ClCompile Include="dynamic\console\command_people.cpp" />
+    <ClCompile Include="dynamic\console\command_rich.cpp" />
+    <ClCompile Include="dynamic\console\command_unlock.cpp" />
+    <ClCompile Include="dynamic\console\command_xp.cpp" />
+    <ClCompile Include="dynamic\lookup_resource_ptr\lua_functions.cpp" />
+    <ClCompile Include="dynamic\lookup_resource_ptr\resolve.cpp" />
     <ClCompile Include="process.cpp" />
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="log.cpp" />
@@ -212,6 +247,35 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="memory.h" />
+    <ClInclude Include="dynamic\bind.h" />
+    <ClInclude Include="dynamic\interfaces.h" />
+    <ClInclude Include="dynamic\binding_status.h" />
+    <ClInclude Include="dynamic\invoke_error.h" />
+    <ClInclude Include="dynamic\lua_functions.h" />
+    <ClInclude Include="dynamic\exe_scan.h" />
+    <ClInclude Include="dynamic\console\utils\branch_scan.h" />
+    <ClInclude Include="dynamic\console\utils\discover_helpers.h" />
+    <ClInclude Include="dynamic\common\anchors\null_resource_anchor.h" />
+    <ClInclude Include="dynamic\common\anchors\ach_command_anchor.h" />
+    <ClInclude Include="dynamic\common\lua_functions.h" />
+    <ClInclude Include="dynamic\common\string_ctor.h" />
+    <ClInclude Include="dynamic\common\game_profile_getter.h" />
+    <ClInclude Include="dynamic\xref_walk.h" />
+    <ClInclude Include="dynamic\console\console.h" />
+    <ClInclude Include="dynamic\console\layout.h" />
+    <ClInclude Include="dynamic\console\lua_functions.h" />
+    <ClInclude Include="dynamic\console\utils\invoke_helpers.h" />
+    <ClInclude Include="dynamic\console\command_ach.h" />
+    <ClInclude Include="dynamic\console\command_boss.h" />
+    <ClInclude Include="dynamic\console\command_explore.h" />
+    <ClInclude Include="dynamic\console\command_final.h" />
+    <ClInclude Include="dynamic\console\command_leave.h" />
+    <ClInclude Include="dynamic\console\command_people.h" />
+    <ClInclude Include="dynamic\console\command_rich.h" />
+    <ClInclude Include="dynamic\console\command_unlock.h" />
+    <ClInclude Include="dynamic\console\command_xp.h" />
+    <ClInclude Include="dynamic\lookup_resource_ptr\resolve.h" />
+    <ClInclude Include="dynamic\lookup_resource_ptr\lua_functions.h" />
     <ClInclude Include="process.h" />
     <ClInclude Include="log.h" />
     <ClInclude Include="lua_helpers.h" />

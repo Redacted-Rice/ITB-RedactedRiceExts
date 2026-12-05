@@ -1,0 +1,40 @@
+#include "stdafx.h"
+#include "bind.h"
+#include "interfaces.h"
+#include "common/anchors/null_resource_anchor.h"
+#include "common/anchors/ach_command_anchor.h"
+#include "common/string_ctor.h"
+#include "common/game_profile_getter.h"
+#include "lookup_resource_ptr/resolve.h"
+#include "console/console.h"
+
+namespace dynamic {
+
+BindingReport bind(lua_State* L) {
+	BindingReport report;
+
+	Binding* bindings[] = {
+		// common anchors
+		&common::null_resource_anchor::NullResourceAnchor::instance(),
+		&common::ach_command_anchor::AchCommandAnchor::instance(),
+
+		// common functions
+		&common::string_ctor::StringCtor::instance(),
+		&common::game_profile_getter::GameProfileGetter::instance(),
+
+		// exposed functions/function orchestrators
+		&lookup_resource_ptr::LookupResourcePtr::instance(),
+		&console::Console::instance(),
+	};
+
+	for (Binding* binding : bindings) {
+		binding->reset();
+	}
+	for (Binding* binding : bindings) {
+		binding->bind(report, L);
+	}
+
+	return report;
+}
+
+} // namespace dynamic
