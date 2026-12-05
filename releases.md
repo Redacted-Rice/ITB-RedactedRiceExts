@@ -4,7 +4,7 @@ Latest release: 2.1.0
 
 ## 2.1.0
 
-Released: XX/XX/2026
+Released: 12/4/2026
 
 * memhack - v1.5.0
 * CPLUS+ Ex - v2.1.0
