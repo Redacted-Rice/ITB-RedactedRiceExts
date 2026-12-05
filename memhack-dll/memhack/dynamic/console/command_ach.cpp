@@ -6,6 +6,8 @@
 #include "../common/anchors/ach_command_anchor.h"
 #include "../common/game_profile_getter.h"
 #include "../common/string_ctor.h"
+#include "../../log.h"
+#include "../../process.h"
 #include "../../safememory.h"
 
 #include <cstdint>
@@ -26,20 +28,19 @@ MsStringByValue empty_string() {
 	return s;
 }
 
-} // namespace
-
 bool discover(const ExeImageInfo& /*exe*/, std::uintptr_t& outAddFn, std::uintptr_t& outSyncFn, DiscoveryError& err,
 	lua_State* L) {
 	outAddFn = 0;
 	outSyncFn = 0;
+	auto& achAnchor = dynamic::common::ach_command_anchor::AchCommandAnchor::instance();
 
-	if (!dynamic::common::ach_command_anchor::is_bound()) {
+	if (!achAnchor.is_bound()) {
 		discovery_error_set(err, DiscoveryStage::Validate, "ach_command_anchor_not_bound");
 		err.detail = std::string("ach ") + err.detail;
 		return false;
 	}
 	const dynamic::common::ach_command_anchor::Anchor anchor =
-		dynamic::common::ach_command_anchor::get_anchor();
+		achAnchor.get_anchor();
 	if (!anchor.ok) {
 		discovery_error_set(err, DiscoveryStage::Validate, "ach_command_anchor_not_bound");
 		err.detail = std::string("ach ") + err.detail;
@@ -59,22 +60,64 @@ bool discover(const ExeImageInfo& /*exe*/, std::uintptr_t& outAddFn, std::uintpt
 	return true;
 }
 
-int invoke(lua_State* L) {
-	std::string err;
-	const Sites* bound = nullptr;
-	if (!utils::require_sites(L, err, &bound)) {
-		return utils::push_fail(L, "ach", err);
+} // namespace
+
+CommandAch& CommandAch::instance() {
+	static CommandAch g_unit;
+	return g_unit;
+}
+
+void CommandAch::reset() {
+	addFn_ = 0;
+	syncFn_ = 0;
+	bound_ = false;
+}
+
+void CommandAch::bind(dynamic::BindingReport& report, lua_State* L) {
+	if (bound_) {
+		return;
+	}
+	ExeImageInfo image{};
+	if (!get_exe_image_info(image)) {
+		report.add_failure("console_ach", DiscoveryStage::Exe, "no_process");
+		return;
+	}
+	DiscoveryError err{};
+	if (!discover(image, addFn_, syncFn_, err, L)) {
+		report.add_failure("console_ach", err.stage, err.code, err.detail);
+		return;
+	}
+	bound_ = true;
+}
+
+bool CommandAch::is_bound() const {
+	return bound_;
+}
+
+void CommandAch::log_bound_sites(lua_State* L) const {
+	if (!L || !bound_) {
+		return;
+	}
+	log(L, std::string("[ConsoleAch] bound add=") + std::to_string(addFn_)
+		+ " sync=" + std::to_string(syncFn_));
+}
+
+int CommandAch::invoke(lua_State* L) {
+	if (!bound_) {
+		return utils::push_fail(L, "ach", "not_bound; refusing native call (call dynamic:bind() first)");
 	}
 
+	std::string err;
 	const char* name = nullptr;
 	if (!utils::checked_name(L, 1, "ach", &name, err)) {
 		return utils::push_fail(L, "ach", err);
 	}
 
-	if (!dynamic::common::game_profile_getter::is_bound()) {
+	auto& profileGetter = dynamic::common::game_profile_getter::GameProfileGetter::instance();
+	if (!profileGetter.is_bound()) {
 		return utils::push_fail(L, "ach", "profile getter not_bound; refusing native call");
 	}
-	const std::uintptr_t profileGetterFn = dynamic::common::game_profile_getter::fn();
+	const std::uintptr_t profileGetterFn = profileGetter.fn();
 	if (profileGetterFn == 0) {
 		return utils::push_fail(L, "ach", "profile getter unavailable");
 	}
@@ -96,20 +139,21 @@ int invoke(lua_State* L) {
 		return utils::push_fail(L, "ach", "profile+0x70 is not writable; refusing native call");
 	}
 
-	if (!dynamic::common::string_ctor::is_bound()) {
+	auto& stringCtor = dynamic::common::string_ctor::StringCtor::instance();
+	if (!stringCtor.is_bound()) {
 		return utils::push_fail(L, "ach", "std::string ctor not_bound; refusing native call");
 	}
-	const std::uintptr_t stringCtorFn = dynamic::common::string_ctor::fn();
+	const std::uintptr_t stringCtorFn = stringCtor.fn();
 	if (stringCtorFn == 0) {
 		return utils::push_fail(L, "ach", "std::string ctor unavailable");
 	}
-	if (bound->achAddFn == 0 || bound->achSyncFn == 0) {
+	if (addFn_ == 0 || syncFn_ == 0) {
 		return utils::push_fail(L, "ach", "handlers not_bound; refusing native call");
 	}
-	if (!utils::guarded_ach_add_with_name(stringCtorFn, reinterpret_cast<void*>(bound->achAddFn), profileAch, name)) {
+	if (!utils::guarded_ach_add_with_name(stringCtorFn, reinterpret_cast<void*>(addFn_), profileAch, name)) {
 		return utils::push_fail(L, "ach", utils::seh_fault_message("add achievement"));
 	}
-	if (!utils::guarded_thiscall_0(reinterpret_cast<void*>(bound->achSyncFn), profile)) {
+	if (!utils::guarded_thiscall_0(reinterpret_cast<void*>(syncFn_), profile)) {
 		return utils::push_fail(L, "ach", utils::seh_fault_message("profile sync"));
 	}
 

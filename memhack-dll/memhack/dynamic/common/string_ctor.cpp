@@ -10,12 +10,6 @@ namespace dynamic::common::string_ctor {
 
 namespace {
 
-using StringCtorFromCstr = void(__thiscall*)(void* self, const char* cstr);
-using ThiscallInt1 = void(__thiscall*)(void* self, int arg);
-
-std::uintptr_t g_ctorFn = 0;
-bool g_bound = false;
-
 constexpr size_t kInitScan = 0x600;
 
 uintptr_t discover_string_assign_from_init(uintptr_t initAddr, uintptr_t resolverAddr, uintptr_t imageBase) {
@@ -46,12 +40,13 @@ uintptr_t discover_string_assign_from_init(uintptr_t initAddr, uintptr_t resolve
 
 bool discover_ctor_va(std::uintptr_t& outCtorFn, DiscoveryError& err) {
 	outCtorFn = 0;
+	auto& nullAnchor = null_resource_anchor::NullResourceAnchor::instance();
 
-	if (!null_resource_anchor::is_bound()) {
+	if (!nullAnchor.is_bound()) {
 		discovery_error_set(err, DiscoveryStage::Validate, "null_resource_anchor_not_bound");
 		return false;
 	}
-	const null_resource_anchor::Anchor anchor = null_resource_anchor::get_anchor();
+	const null_resource_anchor::Anchor anchor = nullAnchor.get_anchor();
 	if (!anchor.ok) {
 		discovery_error_set(err, DiscoveryStage::Validate, "null_resource_anchor_not_bound");
 		return false;
@@ -74,16 +69,21 @@ bool discover_ctor_va(std::uintptr_t& outCtorFn, DiscoveryError& err) {
 
 } // namespace
 
-void reset() {
-	g_ctorFn = 0;
-	g_bound = false;
+StringCtor& StringCtor::instance() {
+	static StringCtor g_unit;
+	return g_unit;
 }
 
-void bind(dynamic::BindingReport& report, lua_State* /*L*/) {
-	if (g_bound) {
+void StringCtor::reset() {
+	ctorFn_ = 0;
+	bound_ = false;
+}
+
+void StringCtor::bind(dynamic::BindingReport& report, lua_State* /*L*/) {
+	if (bound_) {
 		return;
 	}
-	if (!null_resource_anchor::is_bound()) {
+	if (!null_resource_anchor::NullResourceAnchor::instance().is_bound()) {
 		report.add_failure("common_string_ctor", "not_bound: null resource anchor was not bound");
 		return;
 	}
@@ -95,39 +95,24 @@ void bind(dynamic::BindingReport& report, lua_State* /*L*/) {
 		return;
 	}
 
-	g_ctorFn = ctorFn;
-	g_bound = true;
+	ctorFn_ = ctorFn;
+	bound_ = true;
 }
 
-bool is_bound() {
-	return g_bound;
+bool StringCtor::is_bound() const {
+	return bound_;
 }
 
-void log_bound_sites(lua_State* L) {
-	if (!g_bound || !L) {
+void StringCtor::log_bound_sites(lua_State* L) const {
+	if (!bound_ || !L) {
 		return;
 	}
-	const std::string msg = std::string("[CommonStringCtor] bound ctor=") + std::to_string(g_ctorFn);
+	const std::string msg = std::string("[CommonStringCtor] bound ctor=") + std::to_string(ctorFn_);
 	log(L, msg);
 }
 
-std::uintptr_t fn() {
-	return g_bound ? g_ctorFn : 0;
-}
-
-void from_cstr(const std::uintptr_t ctorFn, void* stackBuffer, const char* cstr) {
-	reinterpret_cast<StringCtorFromCstr>(ctorFn)(stackBuffer, cstr);
-}
-
-void from_cstr_bound(void* stackBuffer, const char* cstr) {
-	from_cstr(fn(), stackBuffer, cstr);
-}
-
-void invoke_thiscall_1_with_cstr_on_stack(const std::uintptr_t ctorFn, const std::uintptr_t callFn, void* self,
-	const char* cstr) {
-	alignas(4) std::uint8_t buf[kStackBytes]{};
-	from_cstr(ctorFn, buf, cstr);
-	reinterpret_cast<ThiscallInt1>(callFn)(self, 1);
+std::uintptr_t StringCtor::fn() const {
+	return bound_ ? ctorFn_ : 0;
 }
 
 } // namespace dynamic::common::string_ctor

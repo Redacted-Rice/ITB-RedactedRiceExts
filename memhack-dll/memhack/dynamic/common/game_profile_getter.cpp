@@ -9,16 +9,14 @@ namespace dynamic::common::game_profile_getter {
 
 namespace {
 
-std::uintptr_t g_fnVa = 0;
-bool g_bound = false;
-
 bool discover_fn_va(std::uintptr_t& outVa, DiscoveryError& err) {
 	outVa = 0;
-	if (!ach_command_anchor::is_bound()) {
+	auto& achAnchor = ach_command_anchor::AchCommandAnchor::instance();
+	if (!achAnchor.is_bound()) {
 		discovery_error_set(err, DiscoveryStage::Validate, "ach_command_anchor_not_bound");
 		return false;
 	}
-	const ach_command_anchor::Anchor anchor = ach_command_anchor::get_anchor();
+	const ach_command_anchor::Anchor anchor = achAnchor.get_anchor();
 	if (!anchor.ok) {
 		discovery_error_set(err, DiscoveryStage::Validate, "ach_command_anchor_not_bound");
 		return false;
@@ -33,16 +31,21 @@ bool discover_fn_va(std::uintptr_t& outVa, DiscoveryError& err) {
 
 } // namespace
 
-void reset() {
-	g_fnVa = 0;
-	g_bound = false;
+GameProfileGetter& GameProfileGetter::instance() {
+	static GameProfileGetter g_unit;
+	return g_unit;
 }
 
-void bind(dynamic::BindingReport& report, lua_State* /*L*/) {
-	if (g_bound) {
+void GameProfileGetter::reset() {
+	fnVa_ = 0;
+	bound_ = false;
+}
+
+void GameProfileGetter::bind(dynamic::BindingReport& report, lua_State* /*L*/) {
+	if (bound_) {
 		return;
 	}
-	if (!ach_command_anchor::is_bound()) {
+	if (!ach_command_anchor::AchCommandAnchor::instance().is_bound()) {
 		report.add_failure("common_profile_getter", "not_bound: ach command anchor was not bound");
 		return;
 	}
@@ -54,24 +57,24 @@ void bind(dynamic::BindingReport& report, lua_State* /*L*/) {
 		return;
 	}
 
-	g_fnVa = fnVa;
-	g_bound = true;
+	fnVa_ = fnVa;
+	bound_ = true;
 }
 
-bool is_bound() {
-	return g_bound;
+bool GameProfileGetter::is_bound() const {
+	return bound_;
 }
 
-void log_bound_sites(lua_State* L) {
-	if (!g_bound || !L) {
+void GameProfileGetter::log_bound_sites(lua_State* L) const {
+	if (!bound_ || !L) {
 		return;
 	}
-	const std::string msg = std::string("[CommonProfileGetter] bound getter=") + std::to_string(g_fnVa);
+	const std::string msg = std::string("[CommonProfileGetter] bound getter=") + std::to_string(fnVa_);
 	log(L, msg);
 }
 
-std::uintptr_t fn() {
-	return g_bound ? g_fnVa : 0;
+std::uintptr_t GameProfileGetter::fn() const {
+	return bound_ ? fnVa_ : 0;
 }
 
 } // namespace dynamic::common::game_profile_getter
