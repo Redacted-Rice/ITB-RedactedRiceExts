@@ -115,4 +115,56 @@ std::uintptr_t StringCtor::fn() const {
 	return bound_ ? ctorFn_ : 0;
 }
 
+void* call_thiscall_string_18(std::uintptr_t fn, void* self, std::uintptr_t ctorFn, const char* text) {
+	void* result = nullptr;
+	void* fnPtr = reinterpret_cast<void*>(fn);
+	void* ctorPtr = reinterpret_cast<void*>(ctorFn);
+	const char* textPtr = text;
+	__asm {
+		push esi
+		push edi
+		mov  esi, textPtr
+		sub  esp, 24
+		mov  edi, esp
+		push esi
+		mov  ecx, edi
+		mov  eax, ctorPtr
+		call eax
+		mov  ecx, self
+		mov  eax, fnPtr
+		call eax
+		mov  result, eax
+		pop  edi
+		pop  esi
+	}
+	return result;
+}
+
+std::uint8_t call_thiscall_int_string_1c(std::uintptr_t fn, void* self, std::uintptr_t ctorFn, const char* text) {
+	std::uint8_t result = 0;
+	void* fnPtr = reinterpret_cast<void*>(fn);
+	void* ctorPtr = reinterpret_cast<void*>(ctorFn);
+	const char* textPtr = text;
+	__asm {
+		push esi
+		push edi
+		mov  esi, textPtr
+		sub  esp, 24
+		mov  edi, esp
+		push esi
+		mov  ecx, edi
+		mov  eax, ctorPtr
+		call eax
+		push 1
+		mov  ecx, self
+		mov  eax, fnPtr
+		call eax
+		mov  result, al
+		pop  edi
+		pop  esi
+	}
+	return result;
+}
+
 } // namespace dynamic::common::string_ctor
+
