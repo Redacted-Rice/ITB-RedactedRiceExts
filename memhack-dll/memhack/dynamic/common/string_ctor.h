@@ -25,6 +25,11 @@ private:
 	bool bound_ = false;
 };
 
+// Build std::string in the callee's outbound stack slot (sub esp, 0x18), then thiscall.
+void* call_thiscall_string_18(std::uintptr_t fn, void* self, std::uintptr_t ctorFn, const char* text);
+std::uint8_t call_thiscall_int_string_1c(std::uintptr_t fn, void* self, std::uintptr_t ctorFn, const char* text);
+
 } // namespace dynamic::common::string_ctor
 
 #endif
+
