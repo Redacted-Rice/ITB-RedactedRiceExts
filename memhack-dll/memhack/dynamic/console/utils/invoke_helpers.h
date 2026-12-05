@@ -7,13 +7,9 @@
 
 namespace dynamic::console {
 
-struct Sites;
-
 namespace utils {
 
 int push_fail(lua_State* L, const char* entry, const std::string& err);
-
-bool require_sites(lua_State* L, std::string& err, const Sites** out);
 
 bool game_map_addr(lua_State* L, std::uintptr_t* out, std::string& err);
 

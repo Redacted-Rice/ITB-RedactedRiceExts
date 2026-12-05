@@ -1,7 +1,7 @@
 #ifndef LOOKUP_RESOURCE_PTR_RESOLVE_H
 #define LOOKUP_RESOURCE_PTR_RESOLVE_H
 
-#include "../binding_status.h"
+#include "../interfaces.h"
 
 #include <cstdint>
 
@@ -15,13 +15,21 @@ struct Sites {
 	uintptr_t mapContext = 0;
 };
 
-void bind(dynamic::BindingReport& report, lua_State* L = nullptr);
+class LookupResourcePtr : public dynamic::Binding {
+public:
+	static LookupResourcePtr& instance();
 
-bool is_bound();
+	void reset() override;
+	void bind(dynamic::BindingReport& report, lua_State* L = nullptr) override;
+	bool is_bound() const override;
+	void log_bound_sites(lua_State* L) const override;
+	const Sites* sites() const;
 
-const Sites* bound_sites();
-
-void log_bound_sites(lua_State* L);
+private:
+	LookupResourcePtr() = default;
+	Sites sites_{};
+	bool bound_ = false;
+};
 
 uintptr_t by_path(lua_State* L, const char* path);
 

@@ -6,6 +6,8 @@
 #include "../exe_scan.h"
 #include "../invoke_error.h"
 #include "../xref_walk.h"
+#include "../../log.h"
+#include "../../process.h"
 #include "../../safememory.h"
 
 #include <cstring>
@@ -111,8 +113,6 @@ bool match_explore(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*s
 	return true;
 }
 
-} // namespace
-
 bool discover(const ExeImageInfo& exe, std::uintptr_t& outHandlerFn, DiscoveryError& err, lua_State* L) {
 	outHandlerFn = 0;
 	ExploreMatch match{};
@@ -127,16 +127,52 @@ bool discover(const ExeImageInfo& exe, std::uintptr_t& outHandlerFn, DiscoveryEr
 	return true;
 }
 
-int invoke(lua_State* L) {
-	std::string err;
-	const Sites* bound = nullptr;
-	if (!utils::require_sites(L, err, &bound)) {
-		return utils::push_fail(L, "explore", err);
+} // namespace
+
+CommandExplore& CommandExplore::instance() {
+	static CommandExplore g_unit;
+	return g_unit;
+}
+
+void CommandExplore::reset() {
+	fn_ = 0;
+	bound_ = false;
+}
+
+void CommandExplore::bind(dynamic::BindingReport& report, lua_State* L) {
+	if (bound_) {
+		return;
 	}
-	if (bound->exploreHandlerFn == 0) {
+	ExeImageInfo image{};
+	if (!get_exe_image_info(image)) {
+		report.add_failure("console_explore", DiscoveryStage::Exe, "no_process");
+		return;
+	}
+	DiscoveryError err{};
+	if (!discover(image, fn_, err, L)) {
+		report.add_failure("console_explore", err.stage, err.code, err.detail);
+		return;
+	}
+	bound_ = true;
+}
+
+bool CommandExplore::is_bound() const {
+	return bound_;
+}
+
+void CommandExplore::log_bound_sites(lua_State* L) const {
+	if (!L || !bound_) {
+		return;
+	}
+	log(L, std::string("[ConsoleExplore] bound handler=") + std::to_string(fn_));
+}
+
+int CommandExplore::invoke(lua_State* L) {
+	if (!bound_ || fn_ == 0) {
 		return utils::push_fail(L, "explore", "handler not_bound; refusing native call");
 	}
 
+	std::string err;
 	std::uintptr_t game = 0;
 	if (!utils::game_map_addr(L, &game, err)) {
 		return utils::push_fail(L, "explore", err);
@@ -166,7 +202,7 @@ int invoke(lua_State* L) {
 		count = 64;
 	}
 
-	auto* fn = reinterpret_cast<void*>(bound->exploreHandlerFn);
+	auto* fn = reinterpret_cast<void*>(fn_);
 	std::int64_t done = 0;
 	for (std::int64_t i = 0; i < count; ++i) {
 		if (!utils::guarded_thiscall_1(fn, map, static_cast<std::uint32_t>(i))) {

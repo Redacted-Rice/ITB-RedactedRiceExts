@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "bind.h"
+#include "interfaces.h"
 #include "common/anchors/null_resource_anchor.h"
 #include "common/anchors/ach_command_anchor.h"
 #include "common/string_ctor.h"
@@ -12,33 +13,28 @@ namespace dynamic {
 BindingReport bind(lua_State* L) {
 	BindingReport report;
 
-	// Reset anchors
-	common::null_resource_anchor::reset();
-	common::string_ctor::reset();
+	Binding* bindings[] = {
+		// common anchors
+		&common::null_resource_anchor::NullResourceAnchor::instance(),
+		&common::ach_command_anchor::AchCommandAnchor::instance(),
 
-	// Reset common
-	common::ach_command_anchor::reset();
+		// common functions
+		&common::string_ctor::StringCtor::instance(),
+		&common::game_profile_getter::GameProfileGetter::instance(),
 
-	// Reset exposed functions
-	common::game_profile_getter::reset();
+		// exposed functions/function orchestrators
+		&lookup_resource_ptr::LookupResourcePtr::instance(),
+		&console::Console::instance(),
+	};
 
-	// Bind anchors (technically option with current steup but doesn't hurt)
-	common::null_resource_anchor::bind(report, L);
-	common::string_ctor::bind(report, L);
-
-	// Bind common
-	common::ach_command_anchor::bind(report, L);
-	common::game_profile_getter::bind(report, L);
-
-	// Bind exposed functions
-	lookup_resource_ptr::bind(report, L);
-	console::bind(report, L);
+	for (Binding* binding : bindings) {
+		binding->reset();
+	}
+	for (Binding* binding : bindings) {
+		binding->bind(report, L);
+	}
 
 	return report;
-}
-
-bool is_lookup_resource_ptr_bound() {
-	return lookup_resource_ptr::is_bound();
 }
 
 } // namespace dynamic

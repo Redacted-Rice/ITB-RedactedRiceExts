@@ -1,6 +1,5 @@
 #include "stdafx.h"
 #include "invoke_helpers.h"
-#include "../console.h"
 #include "../../invoke_error.h"
 #include "../../common/string_ctor.h"
 #include "../../../memory.h"
@@ -12,19 +11,6 @@ namespace dynamic::console::utils {
 
 int push_fail(lua_State* L, const char* entry, const std::string& err) {
 	return dynamic::push_invoke_failure(L, std::string("console.") + entry + ": " + err);
-}
-
-bool require_sites(lua_State* /*L*/, std::string& err, const Sites** out) {
-	if (!is_bound()) {
-		err = "not_bound; refusing native call (call dynamic:bind() first)";
-		return false;
-	}
-	*out = sites();
-	if (*out == nullptr) {
-		err = "not_bound (no sites); refusing native call";
-		return false;
-	}
-	return true;
 }
 
 bool game_map_addr(lua_State* L, std::uintptr_t* out, std::string& err) {
@@ -49,8 +35,18 @@ namespace {
 
 using ThiscallVoid = void(__thiscall*)(void* self);
 using ThiscallUInt1 = void(__thiscall*)(void* self, unsigned int arg);
+using StringCtorFromCstr = void(__thiscall*)(void* self, const char* cstr);
 using ProfileGetterFn = void*(__cdecl*)(std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t,
 	std::uint32_t);
+
+constexpr std::size_t kMsStringStackBytes = 0x18;
+
+void invoke_thiscall_1_with_cstr_on_stack(const std::uintptr_t ctorFn, const std::uintptr_t callFn, void* self,
+	const char* cstr) {
+	alignas(4) std::uint8_t buf[kMsStringStackBytes]{};
+	reinterpret_cast<StringCtorFromCstr>(ctorFn)(buf, cstr);
+	reinterpret_cast<ThiscallUInt1>(callFn)(self, 1);
+}
 
 } // namespace
 
@@ -77,9 +73,7 @@ bool guarded_thiscall_1(void* fn, void* self, const std::uint32_t arg) {
 bool guarded_ach_add_with_name(const std::uintptr_t stringCtorFn, void* achAddFn, void* profileAch, const char* name) {
 	clear_invoke_state();
 	__try {
-		dynamic::common::string_ctor::invoke_thiscall_1_with_cstr_on_stack(stringCtorFn,
-		                                                                   reinterpret_cast<std::uintptr_t>(achAddFn),
-		                                                                   profileAch, name);
+		invoke_thiscall_1_with_cstr_on_stack(stringCtorFn, reinterpret_cast<std::uintptr_t>(achAddFn), profileAch, name);
 		return true;
 	} __except (invoke_seh_filter(GetExceptionInformation())) {
 		return false;

@@ -4,6 +4,9 @@
 #include "../../exe_scan.h"
 #include "../../xref_walk.h"
 #include "../../../process.h"
+#include "../../../log.h"
+
+#include <string>
 
 namespace dynamic::common::ach_command_anchor {
 
@@ -157,16 +160,21 @@ Anchor discover_into(DiscoveryError& err) {
 
 } // namespace
 
-void reset() {
+AchCommandAnchor& AchCommandAnchor::instance() {
+	static AchCommandAnchor g_unit;
+	return g_unit;
+}
+
+void AchCommandAnchor::reset() {
 	g_anchor = {};
 	g_lastErr = {};
 }
 
-bool is_bound() {
+bool AchCommandAnchor::is_bound() const {
 	return g_anchor.ok;
 }
 
-Anchor get_anchor() {
+Anchor AchCommandAnchor::get_anchor() {
 	if (g_anchor.ok) {
 		return g_anchor;
 	}
@@ -183,14 +191,24 @@ Anchor get_anchor() {
 	return g_anchor;
 }
 
-void bind(dynamic::BindingReport& report, lua_State* /*L*/) {
+void AchCommandAnchor::bind(dynamic::BindingReport& report, lua_State* /*L*/) {
 	if (is_bound()) {
 		return;
 	}
-	const Anchor anchor = get_anchor();
+	const Anchor anchor = this->get_anchor();
 	if (!anchor.ok) {
 		report.add_failure("ach_command_anchor", g_lastErr.stage, g_lastErr.code, g_lastErr.detail);
 	}
+}
+
+void AchCommandAnchor::log_bound_sites(lua_State* L) const {
+	if (!L || !g_anchor.ok) {
+		return;
+	}
+	const std::string msg = std::string("[AchCommandAnchor] bound add=") + std::to_string(g_anchor.addFn)
+		+ " sync=" + std::to_string(g_anchor.syncFn)
+		+ " profileGetter=" + std::to_string(g_anchor.profileGetterFn);
+	log(L, msg);
 }
 
 } // namespace dynamic::common::ach_command_anchor

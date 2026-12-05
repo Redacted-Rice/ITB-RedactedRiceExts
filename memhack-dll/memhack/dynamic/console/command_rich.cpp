@@ -7,6 +7,8 @@
 #include "../exe_scan.h"
 #include "../invoke_error.h"
 #include "../xref_walk.h"
+#include "../../log.h"
+#include "../../process.h"
 #include "../../safememory.h"
 
 #include <sstream>
@@ -77,8 +79,6 @@ int invoke_rich_step(lua_State* L, void* fn, const char* label, const char* entr
 	return 1;
 }
 
-} // namespace
-
 bool discover(const ExeImageInfo& exe, std::uintptr_t& outResourcesFn, std::uintptr_t& outReputationFn,
 	DiscoveryError& err, lua_State* L) {
 	outResourcesFn = 0;
@@ -96,31 +96,51 @@ bool discover(const ExeImageInfo& exe, std::uintptr_t& outResourcesFn, std::uint
 	return true;
 }
 
-int invoke_resources(lua_State* L) {
-	std::string err;
-	const Sites* bound = nullptr;
-	if (!utils::require_sites(L, err, &bound)) {
-		return utils::push_fail(L, "richResources", err);
-	}
-	return invoke_rich_step(L, reinterpret_cast<void*>(bound->richResourcesFn), "richResources", "richResources",
-		kDefaultRichResourcesAmount);
+} // namespace
+
+CommandRich& CommandRich::instance() {
+	static CommandRich g_unit;
+	return g_unit;
 }
 
-int invoke_reputation(lua_State* L) {
-	std::string err;
-	const Sites* bound = nullptr;
-	if (!utils::require_sites(L, err, &bound)) {
-		return utils::push_fail(L, "richReputation", err);
-	}
-	return invoke_rich_step(L, reinterpret_cast<void*>(bound->richReputationFn), "richReputation", "richReputation",
-		kDefaultRichReputationAmount);
+void CommandRich::reset() {
+	resourcesFn_ = 0;
+	reputationFn_ = 0;
+	bound_ = false;
 }
 
-int invoke(lua_State* L) {
-	std::string err;
-	const Sites* bound = nullptr;
-	if (!utils::require_sites(L, err, &bound)) {
-		return utils::push_fail(L, "rich", err);
+void CommandRich::bind(dynamic::BindingReport& report, lua_State* L) {
+	if (bound_) {
+		return;
+	}
+	ExeImageInfo image{};
+	if (!get_exe_image_info(image)) {
+		report.add_failure("console_rich", DiscoveryStage::Exe, "no_process");
+		return;
+	}
+	DiscoveryError err{};
+	if (!discover(image, resourcesFn_, reputationFn_, err, L)) {
+		report.add_failure("console_rich", err.stage, err.code, err.detail);
+		return;
+	}
+	bound_ = true;
+}
+
+bool CommandRich::is_bound() const {
+	return bound_;
+}
+
+void CommandRich::log_bound_sites(lua_State* L) const {
+	if (!L || !bound_) {
+		return;
+	}
+	log(L, std::string("[ConsoleRich] bound resources=") + std::to_string(resourcesFn_)
+		+ " reputation=" + std::to_string(reputationFn_));
+}
+
+int CommandRich::invoke(lua_State* L) {
+	if (!bound_) {
+		return utils::push_fail(L, "rich", "not_bound; refusing native call (call dynamic:bind() first)");
 	}
 
 	struct Step {
@@ -131,22 +151,36 @@ int invoke(lua_State* L) {
 	};
 
 	const Step steps[] = {
-		{ reinterpret_cast<void*>(bound->richResourcesFn), "richResources", "rich", kDefaultRichResourcesAmount },
-		{ reinterpret_cast<void*>(bound->richReputationFn), "richReputation", "rich", kDefaultRichReputationAmount },
+		{ reinterpret_cast<void*>(resourcesFn_), "richResources", "rich", kDefaultRichResourcesAmount },
+		{ reinterpret_cast<void*>(reputationFn_), "richReputation", "rich", kDefaultRichReputationAmount },
 	};
 
-	int done = 0;
 	for (const Step& step : steps) {
 		const int n = invoke_rich_step(L, step.fn, step.label, step.entry, step.amount);
 		if (n != 1) {
 			return n;
 		}
 		lua_pop(L, 1);
-		++done;
 	}
 
 	lua_pushboolean(L, 1);
 	return 1;
+}
+
+int CommandRich::invoke_resources(lua_State* L) {
+	if (!bound_) {
+		return utils::push_fail(L, "richResources", "not_bound; refusing native call (call dynamic:bind() first)");
+	}
+	return invoke_rich_step(L, reinterpret_cast<void*>(resourcesFn_), "richResources", "richResources",
+		kDefaultRichResourcesAmount);
+}
+
+int CommandRich::invoke_reputation(lua_State* L) {
+	if (!bound_) {
+		return utils::push_fail(L, "richReputation", "not_bound; refusing native call (call dynamic:bind() first)");
+	}
+	return invoke_rich_step(L, reinterpret_cast<void*>(reputationFn_), "richReputation", "richReputation",
+		kDefaultRichReputationAmount);
 }
 
 } // namespace dynamic::console::command_rich

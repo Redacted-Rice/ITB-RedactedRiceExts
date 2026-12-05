@@ -3,6 +3,7 @@
 #include "../../exe_scan.h"
 #include "../../xref_walk.h"
 #include "../../../process.h"
+#include "../../../log.h"
 
 #include <string>
 #include <vector>
@@ -11,7 +12,7 @@ namespace dynamic::common::null_resource_anchor {
 
 namespace {
 
-	// Primary anchor for searching for the function and data. Everything
+// Primary anchor for searching for the function and data. Everything
 // else is determiend based on this address and pattern matching
 constexpr const char* kNullResourceNeedle = "nullResource.png";
 constexpr size_t kFuncScan = 0x900;
@@ -75,16 +76,21 @@ Anchor discover_into(DiscoveryError& err) {
 
 } // namespace
 
-void reset() {
+NullResourceAnchor& NullResourceAnchor::instance() {
+	static NullResourceAnchor g_unit;
+	return g_unit;
+}
+
+void NullResourceAnchor::reset() {
 	g_anchor = {};
 	g_lastErr = {};
 }
 
-bool is_bound() {
+bool NullResourceAnchor::is_bound() const {
 	return g_anchor.ok;
 }
 
-Anchor get_anchor() {
+Anchor NullResourceAnchor::get_anchor() {
 	if (g_anchor.ok) {
 		return g_anchor;
 	}
@@ -101,14 +107,24 @@ Anchor get_anchor() {
 	return g_anchor;
 }
 
-void bind(dynamic::BindingReport& report, lua_State* /*L*/) {
+void NullResourceAnchor::bind(dynamic::BindingReport& report, lua_State* /*L*/) {
 	if (is_bound()) {
 		return;
 	}
-	const Anchor anchor = get_anchor();
+	const Anchor anchor = this->get_anchor();
 	if (!anchor.ok) {
 		report.add_failure("null_resource_anchor", g_lastErr.stage, g_lastErr.code, g_lastErr.detail);
 	}
+}
+
+void NullResourceAnchor::log_bound_sites(lua_State* L) const {
+	if (!L || !g_anchor.ok) {
+		return;
+	}
+	const std::string msg = std::string("[NullResourceAnchor] bound init=") + std::to_string(g_anchor.initFn)
+		+ " resolver=" + std::to_string(g_anchor.resolverFn)
+		+ " imageBase=" + std::to_string(g_anchor.imageBase);
+	log(L, msg);
 }
 
 } // namespace dynamic::common::null_resource_anchor
