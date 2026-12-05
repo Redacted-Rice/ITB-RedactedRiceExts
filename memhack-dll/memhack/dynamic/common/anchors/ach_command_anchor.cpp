@@ -18,16 +18,6 @@ constexpr std::uint32_t kAchBranchSpan = 0x200u;
 Anchor g_anchor{};
 DiscoveryError g_lastErr{};
 
-std::uint32_t next_near_call_site(const ExeImageInfo& exe, std::uint32_t begin, std::uint32_t limit) {
-	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	for (std::uint32_t rva = begin; rva + 5 <= limit; ++rva) {
-		if (base[rva] == 0xE8) {
-			return rva;
-		}
-	}
-	return 0;
-}
-
 bool scan_has_lea_disp70(const ExeImageInfo& exe, std::uint32_t begin, std::uint32_t limit) {
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
 	for (std::uint32_t rva = begin; rva + 3 < limit; ++rva) {
@@ -45,13 +35,25 @@ bool scan_has_lea_disp70(const ExeImageInfo& exe, std::uint32_t begin, std::uint
 	return false;
 }
 
-// Profile getter: call then mov esi/edi/ebx, eax.
-bool looks_like_profile_getter_call(const ExeImageInfo& exe, std::uint32_t callRva) {
-	if (!exe_rva_readable(exe, callRva + 5, 2)) {
+bool call_result_captured_in_reg(const ExeImageInfo& exe, std::uint32_t callRva) {
+	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
+	const std::uint32_t after = callRva + 5;
+	if (!exe_rva_readable(exe, after, 8)) {
 		return false;
 	}
-	const auto* p = reinterpret_cast<const std::uint8_t*>(exe.base) + callRva + 5;
-	return p[0] == 0x8B && (p[1] == 0xF0 || p[1] == 0xF8 || p[1] == 0xD8);
+	// mov esi/edi/ebx/ecx, eax
+	if (base[after] == 0x8B && (base[after + 1] == 0xF0 || base[after + 1] == 0xF8 || base[after + 1] == 0xD8
+	                            || base[after + 1] == 0xC8)) {
+		return true;
+	}
+	// add esp, imm8 ; mov e**, eax
+	if (base[after] == 0x83 && base[after + 1] == 0xC4 && exe_rva_readable(exe, after + 3, 2)
+	    && base[after + 3] == 0x8B
+	    && (base[after + 4] == 0xF0 || base[after + 4] == 0xF8 || base[after + 4] == 0xD8
+	        || base[after + 4] == 0xC8)) {
+		return true;
+	}
+	return false;
 }
 
 // Finds add/sync handlers and the profile getter in the ach branch body.
@@ -67,7 +69,7 @@ bool fill_anchor_from_branch(const ExeImageInfo& exe, std::uint32_t branchRva, A
 		if (!scan_has_lea_disp70(exe, rva + 2, rva + 18)) {
 			continue;
 		}
-		const std::uint32_t call1 = next_near_call_site(exe, rva + 2, rva + 24);
+		const std::uint32_t call1 = dynamic::console::utils::next_near_call_site(exe, rva + 2, rva + 24);
 		if (!call1) {
 			continue;
 		}
@@ -75,7 +77,7 @@ bool fill_anchor_from_branch(const ExeImageInfo& exe, std::uint32_t branchRva, A
 		if (!exe_match_seh_routine(exe, addRva)) {
 			continue;
 		}
-		const std::uint32_t call2 = next_near_call_site(exe, call1 + 5, call1 + 40);
+		const std::uint32_t call2 = dynamic::console::utils::next_near_call_site(exe, call1 + 5, call1 + 40);
 		if (!call2) {
 			continue;
 		}
@@ -97,7 +99,7 @@ bool fill_anchor_from_branch(const ExeImageInfo& exe, std::uint32_t branchRva, A
 			}
 			const std::uint32_t tgt = exe_decode_near_call_rva(exe, at);
 			if (!exe_match_seh_routine(exe, tgt) || tgt == addRva || tgt == syncRva
-			    || !looks_like_profile_getter_call(exe, at)) {
+			    || !call_result_captured_in_reg(exe, at)) {
 				if (at == scanMin) {
 					break;
 				}
