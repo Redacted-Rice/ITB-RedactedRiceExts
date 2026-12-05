@@ -102,4 +102,44 @@ bool collect_seh_callees_in_window(const ExeImageInfo& exe, std::uint32_t begin,
 	return !targets->empty();
 }
 
+bool collect_near_callees_in_window(const ExeImageInfo& exe, std::uint32_t begin, std::uint32_t span,
+	std::vector<std::uint32_t>* targets) {
+	if (!targets || span < 5) {
+		return false;
+	}
+	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
+	const std::uint32_t end = begin + span;
+	for (std::uint32_t rva = begin; rva + 5 <= end; ++rva) {
+		if (base[rva] != 0xE8) {
+			continue;
+		}
+		targets->push_back(exe_decode_near_call_rva(exe, rva));
+	}
+	return !targets->empty();
+}
+
+bool search_map_handler_loose(const ExeImageInfo& exe, std::uint32_t pushRefRva, std::uint32_t* handlerRva) {
+	if (!handlerRva) {
+		return false;
+	}
+	std::vector<std::uint32_t> seh;
+	if (!collect_seh_callees_in_window(exe, pushRefRva, 0x220u, &seh) || seh.size() < 2) {
+		return false;
+	}
+	// First SEH is the token compare helper
+	// Second is the map action
+	*handlerRva = seh[1];
+	return true;
+}
+
+std::uint32_t next_near_call_site(const ExeImageInfo& exe, std::uint32_t begin, std::uint32_t limit) {
+	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
+	for (std::uint32_t rva = begin; rva + 5 <= limit; ++rva) {
+		if (base[rva] == 0xE8) {
+			return rva;
+		}
+	}
+	return 0;
+}
+
 } // namespace dynamic::console::utils

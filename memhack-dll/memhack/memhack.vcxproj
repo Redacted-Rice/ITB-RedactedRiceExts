@@ -205,6 +205,7 @@
     <ClCompile Include="dynamic\lua_functions.cpp" />
     <ClCompile Include="dynamic\exe_scan.cpp" />
     <ClCompile Include="dynamic\console\utils\branch_scan.cpp" />
+    <ClCompile Include="dynamic\console\utils\discover_helpers.cpp" />
     <ClCompile Include="dynamic\common\anchors\null_resource_anchor.cpp" />
     <ClCompile Include="dynamic\common\anchors\ach_command_anchor.cpp" />
     <ClCompile Include="dynamic\common\lua_functions.cpp" />
@@ -215,8 +216,14 @@
     <ClCompile Include="dynamic\console\lua_functions.cpp" />
     <ClCompile Include="dynamic\console\utils\invoke_helpers.cpp" />
     <ClCompile Include="dynamic\console\command_ach.cpp" />
+    <ClCompile Include="dynamic\console\command_boss.cpp" />
     <ClCompile Include="dynamic\console\command_explore.cpp" />
+    <ClCompile Include="dynamic\console\command_final.cpp" />
+    <ClCompile Include="dynamic\console\command_leave.cpp" />
+    <ClCompile Include="dynamic\console\command_people.cpp" />
     <ClCompile Include="dynamic\console\command_rich.cpp" />
+    <ClCompile Include="dynamic\console\command_unlock.cpp" />
+    <ClCompile Include="dynamic\console\command_xp.cpp" />
     <ClCompile Include="dynamic\lookup_resource_ptr\lua_functions.cpp" />
     <ClCompile Include="dynamic\lookup_resource_ptr\resolve.cpp" />
     <ClCompile Include="process.cpp" />
@@ -247,6 +254,7 @@
     <ClInclude Include="dynamic\lua_functions.h" />
     <ClInclude Include="dynamic\exe_scan.h" />
     <ClInclude Include="dynamic\console\utils\branch_scan.h" />
+    <ClInclude Include="dynamic\console\utils\discover_helpers.h" />
     <ClInclude Include="dynamic\common\anchors\null_resource_anchor.h" />
     <ClInclude Include="dynamic\common\anchors\ach_command_anchor.h" />
     <ClInclude Include="dynamic\common\lua_functions.h" />
@@ -258,8 +266,14 @@
     <ClInclude Include="dynamic\console\lua_functions.h" />
     <ClInclude Include="dynamic\console\utils\invoke_helpers.h" />
     <ClInclude Include="dynamic\console\command_ach.h" />
+    <ClInclude Include="dynamic\console\command_boss.h" />
     <ClInclude Include="dynamic\console\command_explore.h" />
+    <ClInclude Include="dynamic\console\command_final.h" />
+    <ClInclude Include="dynamic\console\command_leave.h" />
+    <ClInclude Include="dynamic\console\command_people.h" />
     <ClInclude Include="dynamic\console\command_rich.h" />
+    <ClInclude Include="dynamic\console\command_unlock.h" />
+    <ClInclude Include="dynamic\console\command_xp.h" />
     <ClInclude Include="dynamic\lookup_resource_ptr\resolve.h" />
     <ClInclude Include="dynamic\lookup_resource_ptr\lua_functions.h" />
     <ClInclude Include="process.h" />

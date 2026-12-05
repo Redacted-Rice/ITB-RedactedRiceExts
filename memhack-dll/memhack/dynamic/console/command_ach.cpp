@@ -4,29 +4,17 @@
 #include "console.h"
 #include "utils/invoke_helpers.h"
 #include "../common/anchors/ach_command_anchor.h"
-#include "../common/game_profile_getter.h"
 #include "../common/string_ctor.h"
 #include "../../log.h"
 #include "../../process.h"
 #include "../../safememory.h"
 
-#include <cstdint>
 #include <sstream>
 #include <string>
 
 namespace dynamic::console::command_ach {
 
 namespace {
-
-struct MsStringByValue {
-	std::uint32_t words[6];
-};
-
-MsStringByValue empty_string() {
-	MsStringByValue s{};
-	s.words[5] = 15;
-	return s;
-}
 
 bool discover(const ExeImageInfo& /*exe*/, std::uintptr_t& outAddFn, std::uintptr_t& outSyncFn, DiscoveryError& err,
 	lua_State* L) {
@@ -39,8 +27,7 @@ bool discover(const ExeImageInfo& /*exe*/, std::uintptr_t& outAddFn, std::uintpt
 		err.detail = std::string("ach ") + err.detail;
 		return false;
 	}
-	const dynamic::common::ach_command_anchor::Anchor anchor =
-		achAnchor.get_anchor();
+	const dynamic::common::ach_command_anchor::Anchor anchor = achAnchor.get_anchor();
 	if (!anchor.ok) {
 		discovery_error_set(err, DiscoveryStage::Validate, "ach_command_anchor_not_bound");
 		err.detail = std::string("ach ") + err.detail;
@@ -113,25 +100,9 @@ int CommandAch::invoke(lua_State* L) {
 		return utils::push_fail(L, "ach", err);
 	}
 
-	auto& profileGetter = dynamic::common::game_profile_getter::GameProfileGetter::instance();
-	if (!profileGetter.is_bound()) {
-		return utils::push_fail(L, "ach", "profile getter not_bound; refusing native call");
-	}
-	const std::uintptr_t profileGetterFn = profileGetter.fn();
-	if (profileGetterFn == 0) {
-		return utils::push_fail(L, "ach", "profile getter unavailable");
-	}
-
-	const MsStringByValue empty = empty_string();
 	void* profile = nullptr;
-	if (!utils::guarded_profile_getter(reinterpret_cast<void*>(profileGetterFn), &empty, &profile)) {
-		return utils::push_fail(L, "ach", utils::seh_fault_message("profile getter"));
-	}
-	if (!profile || reinterpret_cast<std::uintptr_t>(profile) < 0x10000) {
-		return utils::push_fail(L, "ach", "profile object unavailable (no active save?)");
-	}
-	if (!SafeMemory::is_access_allowed(profile, 0x40, false)) {
-		return utils::push_fail(L, "ach", "profile object is not readable; refusing native call");
+	if (!utils::resolve_active_profile(L, &profile, err)) {
+		return utils::push_fail(L, "ach", err);
 	}
 
 	auto* profileAch = static_cast<std::uint8_t*>(profile) + kProfileAchievementsFieldDisp;
