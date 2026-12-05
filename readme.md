@@ -1,4 +1,4 @@
-# Redacted Rice Extensions v2.1
+# Redacted Rice Extensions v2.1.0
 All of RedactedRice's Extensions for Into the Breach
 
 Created by Das Keifer
