@@ -46,6 +46,51 @@ local function onBoardClassInitialized(BoardClass)
 		end
 		logger.logError(SUBMODULE, "SetSelectedPawn: Game is not available")
 	end
+
+	-- Whether a point is safe to deploy the given pawn onto matching vanilla logic
+	BoardClass.IsSafeForDeployment = function(self, pawn, point)
+		if type(pawn) ~= "userdata" or GetUserdataType(pawn) ~= "Pawn" then
+			logger.logError(
+				SUBMODULE,
+				"IsSafeForDeployment: expected board Pawn userdata, got type=%s userdataType=%s",
+				type(pawn),
+				type(pawn) == "userdata" and tostring(GetUserdataType(pawn)) or "n/a"
+			)
+			return false
+		end
+		if type(point) ~= "userdata" or GetUserdataType(point) ~= "Point" then
+			logger.logError(
+				SUBMODULE,
+				"IsSafeForDeployment: expected game Point userdata, got type=%s userdataType=%s",
+				type(point),
+				type(point) == "userdata" and tostring(GetUserdataType(point)) or "n/a"
+			)
+			return false
+		end
+		if not self:IsValid(point) then
+			return false
+		end
+
+		local terrain = self:GetTerrain(point)
+		if terrain == TERRAIN_MOUNTAIN or terrain == TERRAIN_BUILDING then
+			return false
+		end
+		if self:IsPawnSpace(point) then
+			return false
+		end
+		if terrain == TERRAIN_HOLE and not pawn:IsFlying() then
+			return false
+		end
+
+		local isLiquid = terrain == TERRAIN_WATER
+			or terrain == TERRAIN_LAVA
+			or terrain == TERRAIN_ACID
+		if isLiquid and not pawn:IsMassive() then
+			return false
+		end
+
+		return true
+	end
 end
 
 modApi.events.onBoardClassInitialized:subscribe(onBoardClassInitialized)

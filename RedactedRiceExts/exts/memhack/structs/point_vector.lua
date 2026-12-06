@@ -14,3 +14,10 @@ function MemhackPointVector:_writeElement(byteOffset, value)
 	pointStruct[pointSelfSetter](pointStruct, value)
 	return true
 end
+
+-- Override equality check for Points
+function MemhackPointVector:_elementMatchesAt(idx, expected)
+	local addr = self:getHeadPtr() + (idx - 1) * self.ELEMENT_SIZE
+	local memory = memhack.dll.memory
+	return memory.readInt(addr) == expected.x and memory.readInt(addr + 4) == expected.y
+end

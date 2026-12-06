@@ -35,6 +35,13 @@ local hooks = {
 	--  pilot (Pilot|nil) - pilot on the selected upgrade screen mech
 	--  oldPilot (Pilot|nil) - previous pilot on this selection, if any
 	"upgradeSelectedPilotChanged",
+	-- args:
+	--  defaultZone (table - list of points) - vanilla/game deployment zone.
+	--		Snapshot only - do not mutate
+	--  currentZone (table - list of points) - live, mutable Point list
+	-- 		starting as defaultZone. Mutate in place - later hooks will see
+	-- 		earlier modifications
+	"deploymentPointsRecalculated",
 }
 
 function hooks:init()
@@ -53,6 +60,7 @@ function hooks:initBroadcastHooks()
 	self["firePilotLvlUpSkillChangedHooks"] = self:buildBroadcastFunc("pilotLvlUpSkillChangedHooks", nil, {"Pilot"}, SUBMODULE)
 	self["fireUpgradeSelectedPawnChangedHooks"] = self:buildBroadcastFunc("upgradeSelectedPawnChangedHooks", nil, nil, SUBMODULE)
 	self["fireUpgradeSelectedPilotChangedHooks"] = self:buildBroadcastFunc("upgradeSelectedPilotChangedHooks", nil, nil, SUBMODULE)
+	self["fireDeploymentPointsRecalculatedHooks"] = self:buildBroadcastFunc("deploymentPointsRecalculatedHooks", nil, nil, SUBMODULE)
 end
 
 -- Reloads hooks by clearing and re-adding event dispatchers
