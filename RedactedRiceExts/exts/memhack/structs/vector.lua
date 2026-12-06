@@ -153,6 +153,11 @@ function MemhackVector:removeAtIndices(...)
 	return true
 end
 
+-- Default value equality for equiality checks
+function MemhackVector:_elementMatchesAt(idx, expected)
+	return self:_uncheckedGetAt(idx) == expected
+end
+
 function MemhackVector:listMatches(values)
 	if type(values) ~= "table" then
 		return self:getSize() == 0
@@ -162,7 +167,7 @@ function MemhackVector:listMatches(values)
 		return false
 	end
 	for i = 1, size do
-		if self:_uncheckedGetAt(i) ~= values[i] then
+		if not self:_elementMatchesAt(i, values[i]) then
 			return false
 		end
 	end

@@ -29,6 +29,7 @@ local SUBMODULE = logger.register("Memhack", "Core", memhack.DEBUG.ENABLED)
 
 local stateTracker = nil
 local upgradeMenuTracker = nil
+local deployZoneTracker = nil
 
 function memhack:init(mockDll)
 	-- Allow injecting a mock DLL for testing
@@ -97,11 +98,14 @@ function memhack:init(mockDll)
 	self._subobjects.stateTracker = require(path.."scripts/state_tracker")
 	self._subobjects.skillCoreSync = require(path.."scripts/skill_core_sync")
 	self._subobjects.upgradeMenuTracker = require(path.."scripts/upgrade_menu_tracker")
+	self._subobjects.deployZoneTracker = require(path.."scripts/deploy_zone_tracker")
 	self.stateTracker = self._subobjects.stateTracker
 	self.skillCoreSync = self._subobjects.skillCoreSync
+	self.deployZoneTracker = self._subobjects.deployZoneTracker
 
 	stateTracker = self._subobjects.stateTracker
 	upgradeMenuTracker = self._subobjects.upgradeMenuTracker
+	deployZoneTracker = self._subobjects.deployZoneTracker
 
 	self._subobjects.stateTracker:wrapHooksToUpdateStateTrackers()
 	self._subobjects.skillCoreSync:init()
@@ -146,5 +150,18 @@ function memhack:addEvents()
 	modApi.events.onGameVictory:subscribe(function()
 		stateTracker:cleanupStaleTrackers()
 		upgradeMenuTracker:_reset()
+	end)
+
+	-- Other miscellaneous events we need
+	modApi.events.onPawnSelectedForDeployment:subscribe(function()
+		deployZoneTracker:_recalculate()
+	end)
+
+	modApi.events.onPawnUnselectedForDeployment:subscribe(function()
+		deployZoneTracker:_recalculate()
+	end)
+
+	modApi.events.onDeploymentPhaseStart:subscribe(function()
+		deployZoneTracker:_recalculate()
 	end)
 end
