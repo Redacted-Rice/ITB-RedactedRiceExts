@@ -36,6 +36,7 @@ describe("DeployZoneTracker", function()
 	before_each(function()
 		liveZone = {}
 		zoneCalls = {}
+		tracker:_reset()
 
 		_G.Point = function(x, y)
 			return { x = x, y = y }
@@ -67,42 +68,49 @@ describe("DeployZoneTracker", function()
 			end,
 		}
 
-		memhack.hooks.fireDeploymentPointsRecalculatedHooks = function(defaultZone, currentZone)
+		memhack.hooks.fireDeploymentPointsRecalculatedHooks = function(defaultZone, currentZone, pawnId)
 			table.insert(zoneCalls, {
 				defaultZone = cloneList(defaultZone),
 				currentZone = currentZone,
+				pawnId = pawnId,
 			})
 		end
 	end)
 
-	it("fires with the live zone as defaultZone", function()
-		liveZone = { P(1, 1) }
-		tracker:_recalculate()
+	it("uses the live in-memory zone as the hook baseline", function()
+		liveZone = { P(1, 1), P(2, 2) }
+		tracker:_recalculate(0)
+
 		assert.are.equal(1, #zoneCalls)
+		assert.are.equal(2, #zoneCalls[1].defaultZone)
 		assert.are.equal(1, zoneCalls[1].defaultZone[1].x)
-		assert.are.equal(1, zoneCalls[1].defaultZone[1].y)
+		assert.are.equal(2, zoneCalls[1].defaultZone[2].x)
+		assert.are.equal(0, zoneCalls[1].pawnId)
+		assert.are.equal(2, #liveZone)
 	end)
 
 	it("writes back when hooks mutate currentZone", function()
 		liveZone = { P(0, 0) }
 
-		memhack.hooks.fireDeploymentPointsRecalculatedHooks = function(defaultZone, currentZone)
+		memhack.hooks.fireDeploymentPointsRecalculatedHooks = function(defaultZone, currentZone, pawnId)
 			table.insert(zoneCalls, {
 				defaultZone = cloneList(defaultZone),
 				currentZone = currentZone,
+				pawnId = pawnId,
 			})
 			currentZone[2] = P(9, 9)
 		end
 
-		tracker:_recalculate()
+		tracker:_recalculate(1)
 		assert.are.equal(1, #zoneCalls)
 		assert.are.equal(2, #liveZone)
 		assert.are.equal(9, liveZone[2].x)
+		assert.are.equal(1, zoneCalls[1].pawnId)
 	end)
 
 	it("does nothing when the live zone is empty", function()
 		liveZone = {}
-		tracker:_recalculate()
+		tracker:_recalculate(0)
 		assert.are.equal(0, #zoneCalls)
 	end)
 end)
@@ -128,20 +136,22 @@ describe("deploymentPointsRecalculated hooks", function()
 	it("runs lower priority hooks first and mutates currentZone in place", function()
 		local order = {}
 
-		hooks:addDeploymentPointsRecalculatedHook(function(defaultZone, currentZone)
+		hooks:addDeploymentPointsRecalculatedHook(function(defaultZone, currentZone, pawnId)
 			table.insert(order, "late")
 			assert.are.equal(5, currentZone[1].x)
 			assert.are.equal(2, defaultZone[1].x)
+			assert.are.equal(0, pawnId)
 		end, 200)
 
-		hooks:addDeploymentPointsRecalculatedHook(function(defaultZone, currentZone)
+		hooks:addDeploymentPointsRecalculatedHook(function(defaultZone, currentZone, pawnId)
 			table.insert(order, "early")
+			assert.are.equal(0, pawnId)
 			currentZone[1] = Point(5, 6)
 		end, 10)
 
 		local defaultZone = { Point(2, 2) }
 		local currentZone = { Point(2, 2) }
-		fireFunc(defaultZone, currentZone)
+		fireFunc(defaultZone, currentZone, 0)
 
 		assert.are.same({ "early", "late" }, order)
 		assert.are.equal(1, #currentZone)
