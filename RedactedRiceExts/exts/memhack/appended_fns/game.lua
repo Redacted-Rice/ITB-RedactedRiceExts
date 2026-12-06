@@ -230,6 +230,9 @@ local function onGameClassInitialized(GameClass)
 			return {}
 		end
 		local vec = boardPlayer:getDeployPoints()
+		if not vec then
+			return {}
+		end
 		local memPoints = vec:getAll()
 		local points = {}
 		for i, memPoint in ipairs(memPoints) do
@@ -238,10 +241,11 @@ local function onGameClassInitialized(GameClass)
 		return points
 	end
 
-	-- Sets the current shown deployment zone. Resets on pawn select/deselect
+	-- Sets the current shown deployment zone. Resets on pawn select/deselect.
+	-- Empty tables clear the displayed zone
 	GameClass.SetDeploymentZone = function(self, points)
-		if type(points) ~= "table" or #points < 1 then
-			logger.logError(SUBMODULE, "SetDeploymentZone: expected non-empty point list")
+		if type(points) ~= "table" then
+			logger.logError(SUBMODULE, "SetDeploymentZone: expected point list")
 			return false
 		end
 		local boardPlayer = self:GetMemhackObj():getBoardPlayer()
