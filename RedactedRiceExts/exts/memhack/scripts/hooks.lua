@@ -36,11 +36,12 @@ local hooks = {
 	--  oldPilot (Pilot|nil) - previous pilot on this selection, if any
 	"upgradeSelectedPilotChanged",
 	-- args:
-	--  defaultZone (table - list of points) - vanilla/game deployment zone.
-	--		Snapshot only - do not mutate
+	--  defaultZone (table - list of points) - current in memory, unmodified
+	--		deploy zone. Snapshot only - do not mutate
 	--  currentZone (table - list of points) - live, mutable Point list
 	-- 		starting as defaultZone. Mutate in place - later hooks will see
 	-- 		earlier modifications
+	--  pawnId (number|nil) - deploy pawn id from the Mod Loader selection event
 	"deploymentPointsRecalculated",
 }
 
