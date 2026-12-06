@@ -48,7 +48,7 @@ local function onBoardClassInitialized(BoardClass)
 	end
 
 	-- Whether a point is safe to deploy the given pawn onto matching vanilla logic
-	BoardClass.IsSafeForDeployment = function(self, pawn, point)
+	BoardClass.IsSafeForDeployment = function(self, pawn, point, ignoreMechs)
 		if type(pawn) ~= "userdata" or GetUserdataType(pawn) ~= "Pawn" then
 			logger.logError(
 				SUBMODULE,
@@ -67,6 +67,11 @@ local function onBoardClassInitialized(BoardClass)
 			)
 			return false
 		end
+		-- Mechs generally can swap with other mechs
+		if ignoreMechs == nil then
+			ignoreMechs = true
+		end
+
 		if not self:IsValid(point) then
 			return false
 		end
@@ -75,7 +80,9 @@ local function onBoardClassInitialized(BoardClass)
 		if terrain == TERRAIN_MOUNTAIN or terrain == TERRAIN_BUILDING then
 			return false
 		end
-		if self:IsPawnSpace(point) then
+		local otherPawn = self:GetPawn(point)
+		if otherPawn and otherPawn ~= pawn:GetId() and
+			not (otherPawn:GetId() < 2 and ignoreMechs) then
 			return false
 		end
 		if terrain == TERRAIN_HOLE and not pawn:IsFlying() then

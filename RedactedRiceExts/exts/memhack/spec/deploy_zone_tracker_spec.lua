@@ -8,6 +8,7 @@ local tracker = memhack._subobjects.deployZoneTracker
 describe("DeployZoneTracker", function()
 	local liveZone
 	local zoneCalls
+	local pawnSpaces
 
 	local function P(x, y)
 		return Point(x, y)
@@ -38,9 +39,31 @@ describe("DeployZoneTracker", function()
 		zoneCalls = {}
 		tracker:_reset()
 
+		local pointMt = {
+			__eq = function(a, b)
+				return a and b and a.x == b.x and a.y == b.y
+			end,
+		}
 		_G.Point = function(x, y)
-			return { x = x, y = y }
+			return setmetatable({ x = x, y = y }, pointMt)
 		end
+
+		-- Undeployed pawns have no space (nil), not an OOB sentinel
+		pawnSpaces = {
+			[0] = nil,
+			[1] = nil,
+			[2] = nil,
+		}
+
+		_G.Board = {
+			GetPawn = function(_, pawnId)
+				return {
+					GetSpace = function()
+						return pawnSpaces[pawnId]
+					end,
+				}
+			end,
+		}
 
 		local deployPoints = {
 			listMatches = function(_, points)
@@ -77,16 +100,15 @@ describe("DeployZoneTracker", function()
 		end
 	end)
 
-	it("uses the live in-memory zone as the hook baseline", function()
+	it("uses the live in-memory zone as the hook baseline and stores it", function()
 		liveZone = { P(1, 1), P(2, 2) }
 		tracker:_recalculate(0)
 
 		assert.are.equal(1, #zoneCalls)
 		assert.are.equal(2, #zoneCalls[1].defaultZone)
-		assert.are.equal(1, zoneCalls[1].defaultZone[1].x)
-		assert.are.equal(2, zoneCalls[1].defaultZone[2].x)
 		assert.are.equal(0, zoneCalls[1].pawnId)
-		assert.are.equal(2, #liveZone)
+		assert.are.equal(2, #tracker._zonesByPawn[0])
+		assert.are.equal(1, tracker._zonesByPawn[0][1].x)
 	end)
 
 	it("writes back when hooks mutate currentZone", function()
@@ -102,16 +124,57 @@ describe("DeployZoneTracker", function()
 		end
 
 		tracker:_recalculate(1)
-		assert.are.equal(1, #zoneCalls)
 		assert.are.equal(2, #liveZone)
 		assert.are.equal(9, liveZone[2].x)
-		assert.are.equal(1, zoneCalls[1].pawnId)
+		assert.are.equal(9, tracker._zonesByPawn[1][2].x)
+	end)
+
+	it("removes an uncalculated other pawn's space as unswappable", function()
+		liveZone = { P(0, 0), P(3, 3) }
+		pawnSpaces[0] = P(1, 1)
+		pawnSpaces[1] = P(3, 3)
+
+		tracker:_recalculate(0)
+		assert.are.equal(1, #liveZone)
+		assert.are.equal(0, liveZone[1].x)
+		assert.is_nil(tracker._zonesByPawn[1])
+	end)
+
+	it("keeps another pawn's space when current space is in their saved zone", function()
+		liveZone = { P(0, 0), P(3, 3) }
+		pawnSpaces[0] = P(1, 1)
+		pawnSpaces[1] = P(3, 3)
+		tracker._zonesByPawn[1] = { P(1, 1), P(4, 4) }
+
+		tracker:_recalculate(0)
+		assert.are.equal(2, #liveZone)
+		assert.are.equal(3, liveZone[2].x)
+	end)
+
+	it("removes another pawn's space when current space is not in their saved zone", function()
+		liveZone = { P(0, 0), P(3, 3) }
+		pawnSpaces[0] = P(1, 1)
+		pawnSpaces[1] = P(3, 3)
+		tracker._zonesByPawn[1] = { P(5, 5) }
+
+		tracker:_recalculate(0)
+		assert.are.equal(1, #liveZone)
+		assert.are.equal(0, liveZone[1].x)
+	end)
+
+	it("clears stored zones on reset", function()
+		liveZone = { P(0, 0) }
+		tracker:_recalculate(0)
+		assert.are.equal(1, #tracker._zonesByPawn[0])
+		tracker:_reset()
+		assert.is_nil(tracker._zonesByPawn[0])
 	end)
 
 	it("does nothing when the live zone is empty", function()
 		liveZone = {}
 		tracker:_recalculate(0)
 		assert.are.equal(0, #zoneCalls)
+		assert.is_nil(tracker._zonesByPawn[0])
 	end)
 end)
 
