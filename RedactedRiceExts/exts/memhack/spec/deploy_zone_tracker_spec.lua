@@ -63,6 +63,9 @@ describe("DeployZoneTracker", function()
 					end,
 				}
 			end,
+			IsValid = function(_, space)
+				return space ~= nil
+			end,
 		}
 
 		local deployPoints = {
@@ -160,6 +163,16 @@ describe("DeployZoneTracker", function()
 		tracker:_recalculate(0)
 		assert.are.equal(1, #liveZone)
 		assert.are.equal(0, liveZone[1].x)
+	end)
+
+	it("does not drop a zone point when another pawn sits outside the zone", function()
+		liveZone = { P(0, 0), P(1, 1), P(2, 2) }
+		pawnSpaces[0] = P(0, 0)
+		pawnSpaces[1] = P(9, 9) -- outside the current deploy list
+
+		tracker:_recalculate(0)
+		assert.are.equal(3, #liveZone)
+		assert.are.equal(2, liveZone[3].x)
 	end)
 
 	it("clears stored zones on reset", function()
