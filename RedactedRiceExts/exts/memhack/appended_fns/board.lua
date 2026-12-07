@@ -76,6 +76,12 @@ local function onBoardClassInitialized(BoardClass)
 			return false
 		end
 
+		-- Pylon spaces are not valid deploy targets
+		local pylons = self.GetZone and self:GetZone("pylons") or nil
+		if pylons and list_contains(extract_table(pylons), point) then
+			return false
+		end
+
 		local terrain = self:GetTerrain(point)
 		if terrain == TERRAIN_MOUNTAIN or terrain == TERRAIN_BUILDING then
 			return false
