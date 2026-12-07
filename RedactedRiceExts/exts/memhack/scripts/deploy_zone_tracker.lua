@@ -75,7 +75,11 @@ function deployZoneTracker:_preventInvalidSwaps(zone, selectedPawnId)
 				local canSwap = self:_findPointIndex(otherZone, currentSpace) ~= nil
 				if not canSwap then
 					local otherIdx = self:_findPointIndex(zone, otherSpace)
-					table.remove(zone, otherIdx)
+					-- Remove nil index causes the last to be removed... 
+					-- we need to check for that first
+					if otherIdx then
+						table.remove(zone, otherIdx)
+					end
 				end
 			end
 		end
