@@ -10,7 +10,6 @@
 #include <cstdint>
 #include <sstream>
 #include <string>
-#include <vector>
 
 namespace lookup_resource_ptr {
 
@@ -61,29 +60,6 @@ void* invoke_seh(uintptr_t lookupFn, uintptr_t mapCtx, const char* path) {
 		return nullptr;
 	}
 	return result;
-}
-
-// TODO: think on if this is how I want to do this
-// Tries multiple path/prefixes for the resource lookup
-void push_path_variants(const std::string& path, std::vector<std::string>& out) {
-	auto add = [&out](const std::string& p) {
-		if (p.empty()) {
-			return;
-		}
-		for (const auto& existing : out) {
-			if (existing == p) {
-				return;
-			}
-		}
-		out.push_back(p);
-	};
-
-	add(path);
-	if (path.rfind("img/", 0) == 0) {
-		add(path.substr(4));
-	} else if (path.rfind("portraits/", 0) == 0) {
-		add(std::string("img/") + path);
-	}
 }
 
 // Tries to discover the address of all our needed stuff
@@ -212,20 +188,12 @@ uintptr_t by_path(lua_State* L, const char* path) {
 		return 0;
 	}
 
-	std::vector<std::string> candidates;
-	push_path_variants(path, candidates);
-	for (const std::string& candidate : candidates) {
-		const uintptr_t addr = invoke_by_path(
-			candidate.c_str(),
-			sites->lookupFn,
-			sites->mapContext);
-		if (addr != 0) {
-			return addr;
-		}
-		if (L) {
-			const char* err = dynamic::invoke_last_error() ? dynamic::invoke_last_error() : "unknown";
-			log(L, std::string("[ResourceLookup] miss candidate=") + candidate + " err=" + err);
-		}
+	const uintptr_t addr = invoke_by_path(
+		path,
+		sites->lookupFn,
+		sites->mapContext);
+	if (addr != 0) {
+		return addr;
 	}
 	if (!dynamic::invoke_last_error()) {
 		dynamic::set_invoke_error("not_in_cache");
@@ -234,7 +202,6 @@ uintptr_t by_path(lua_State* L, const char* path) {
 		std::ostringstream summary;
 		summary << "[ResourceLookup] lookup failed path=" << (path ? path : "(null)")
 			<< " err=" << (dynamic::invoke_last_error() ? dynamic::invoke_last_error() : "not_in_cache");
-		summary << " tried=" << candidates.size();
 		log(L, summary.str());
 	}
 	return 0;

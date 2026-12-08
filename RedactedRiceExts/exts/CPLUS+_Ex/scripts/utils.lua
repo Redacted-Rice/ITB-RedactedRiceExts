@@ -230,12 +230,13 @@ function utils.isInclusionSkill(skillType)
 	return skillType == "inclusion"
 end
 
-utils.ADVANCED_PILOTS = {
-	"Pilot_Arrogant",
-	"Pilot_Caretaker",
-	"Pilot_Chemical",
-	"Pilot_Delusional",
-}
+function utils.isAdvancedPilot(pilotId)
+	local list = _G.New_PilotList
+	if type(list) ~= "table" or not pilotId then
+		return false
+	end
+	return list_contains(list, pilotId)
+end
 
 utils.DEFAULT_PILOT_PORTRAIT_SCALE = 2
 local pilotPortraitCache = {}
@@ -361,7 +362,7 @@ function utils.getPilotPortraitPath(pilotId)
 		return "img/portraits/" .. portrait .. ".png"
 	end
 
-	local advanced = list_contains(utils.ADVANCED_PILOTS, pilotId)
+	local advanced = utils.isAdvancedPilot(pilotId)
 	local prefix = advanced and "img/advanced/portraits/pilots/" or "img/portraits/pilots/"
 	return prefix .. pilotId .. ".png"
 end
