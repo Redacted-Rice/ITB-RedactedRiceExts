@@ -57,14 +57,21 @@ describe("Pilot portrait lookup", function()
 		Pilot._nullResource = origNull
 	end)
 
+	it("setPortraits returns false when pilot id is not in _G", function()
+		local pilot = {}
+		assert.is_false(Pilot.setPortraits(pilot, "Pilot_NotInGlobal"))
+	end)
+
 	it("setPortraits returns false when portrait pointers cannot be resolved", function()
 		local origLookup = Pilot._lookupPortraitPtrs
 		Pilot._lookupPortraitPtrs = function()
 			return nil
 		end
 
+		_G.Pilot_Missing = {}
 		local pilot = {}
 		assert.is_false(Pilot.setPortraits(pilot, "Pilot_Missing"))
+		_G.Pilot_Missing = nil
 
 		Pilot._lookupPortraitPtrs = origLookup
 	end)
@@ -83,8 +90,10 @@ describe("Pilot portrait lookup", function()
 			return { base = 1, damaged = 2, blink = 3, glare = 4 }
 		end
 
+		_G.Pilot_Any = {}
 		assert.is_true(Pilot.setPortraits(pilot, "Pilot_Any"))
 		assert.are.same({ base = 1, damaged = 2, blink = 3, glare = 4 }, written)
+		_G.Pilot_Any = nil
 
 		Pilot._lookupPortraitPtrs = origLookup
 	end)

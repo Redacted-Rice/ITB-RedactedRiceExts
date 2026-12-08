@@ -304,6 +304,12 @@ function Pilot:setPortraits(pilotId)
 		return false
 	end
 
+	local pilotDef = _G[pilotId]
+	if type(pilotDef) ~= "table" then
+		logger.logWarn(SUBMODULE, "setPortraits(%q) failed: pilot not in _G", pilotId)
+		return false
+	end
+
 	local pointers = Pilot._lookupPortraitPtrs(pilotId)
 	if not pointers then
 		return false
