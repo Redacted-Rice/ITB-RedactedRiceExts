@@ -246,18 +246,34 @@ function Pilot._lookupResourcePtr(path)
 	return memhack.dll.dynamic.lookupResourcePtr(path)
 end
 
--- Missing portrait paths resolve to nullResource.png via engine lookup
+-- Missing portrait paths resolve to nullResource.png via engine lookup.
 Pilot._nullResource = Pilot._lookupResourcePtr("nullResource.png")
 
 function Pilot._portraitFound(addr)
 	return addr ~= nil and addr ~= 0 and addr ~= Pilot._nullResource
 end
 
+-- Advanced pilots are stored in a different location so we need to
+-- handle them specially
+function Pilot._isAdvancedPilot(pilotId)
+	local list = _G.New_PilotList
+	if type(list) ~= "table" or not pilotId then
+		return false
+	end
+	return list_contains(list, pilotId)
+end
+
 function Pilot._findPortraitPaths(pilotId)
 	local def = pilotId and _G[pilotId]
 	local portraitField = def and def.Portrait
-	local portraitPath = portraitField and portraitField ~= "" and ("portraits/" .. portraitField)
-		or ("portraits/pilots/" .. pilotId)
+	local portraitPath
+	if portraitField and portraitField ~= "" then
+		portraitPath = "portraits/" .. portraitField
+	elseif Pilot._isAdvancedPilot(pilotId) then
+		portraitPath = "advanced/portraits/pilots/" .. pilotId
+	else
+		portraitPath = "portraits/pilots/" .. pilotId
+	end
 	return {
 		base = portraitPath .. ".png",
 		damaged = portraitPath .. "_2.png",

@@ -18,7 +18,17 @@ describe("Pilot portrait lookup", function()
 		local paths = Pilot._findPortraitPaths("Pilot_PortraitTest")
 		assert.are.equal("portraits/pilots/custom.png", paths.base)
 		assert.are.equal("portraits/pilots/custom_2.png", paths.damaged)
+		assert.are.equal("portraits/pilots/custom_blink.png", paths.blink)
 		_G.Pilot_PortraitTest = nil
+	end)
+
+	it("_findPortraitPaths uses npc Portrait for corp pilots", function()
+		_G.Pilot_RustPath = { Portrait = "npcs/sand1" }
+		local paths = Pilot._findPortraitPaths("Pilot_RustPath")
+		assert.are.equal("portraits/npcs/sand1.png", paths.base)
+		assert.are.equal("portraits/npcs/sand1_2.png", paths.damaged)
+		assert.are.equal("portraits/npcs/sand1_blink.png", paths.blink)
+		_G.Pilot_RustPath = nil
 	end)
 
 	it("_findPortraitPaths defaults to portraits/pilots/<id>", function()
@@ -28,11 +38,23 @@ describe("Pilot portrait lookup", function()
 		_G.Pilot_DefaultPath = nil
 	end)
 
+	it("_findPortraitPaths uses advanced/ for New_PilotList ids", function()
+		_G.New_PilotList = { "Pilot_Arrogant" }
+		_G.Pilot_Arrogant = {}
+		local paths = Pilot._findPortraitPaths("Pilot_Arrogant")
+		assert.are.equal("advanced/portraits/pilots/Pilot_Arrogant.png", paths.base)
+		assert.are.equal("advanced/portraits/pilots/Pilot_Arrogant_2.png", paths.damaged)
+		_G.New_PilotList = nil
+		_G.Pilot_Arrogant = nil
+	end)
+
 	it("_portraitFound treats null resource as missing", function()
+		local origNull = Pilot._nullResource
 		Pilot._nullResource = 0xBEEF
 		assert.is_false(Pilot._portraitFound(0xBEEF))
 		assert.is_false(Pilot._portraitFound(nil))
 		assert.is_true(Pilot._portraitFound(0xCAFE))
+		Pilot._nullResource = origNull
 	end)
 
 	it("setPortraits returns false when portrait pointers cannot be resolved", function()
