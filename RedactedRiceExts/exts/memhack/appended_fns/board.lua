@@ -82,13 +82,18 @@ local function onBoardClassInitialized(BoardClass)
 			return false
 		end
 
+		local podPoint = self:GetPodLandingPoint()
+		if podPoint and self:IsValid(podPoint) and point == podPoint then
+			return false
+		end
+
 		local terrain = self:GetTerrain(point)
 		if terrain == TERRAIN_MOUNTAIN or terrain == TERRAIN_BUILDING then
 			return false
 		end
 		local otherPawn = self:GetPawn(point)
-		if otherPawn and otherPawn ~= pawn:GetId() and
-			not (otherPawn:GetId() < 2 and ignoreMechs) then
+		if otherPawn and otherPawn:GetId() ~= pawn:GetId() and
+			not (otherPawn:GetId() <= 2 and ignoreMechs) then
 			return false
 		end
 		if terrain == TERRAIN_HOLE and not pawn:IsFlying() then
