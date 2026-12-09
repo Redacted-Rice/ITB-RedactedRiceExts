@@ -54,7 +54,7 @@ function mf_texts:_getCustomUpgradeConfig(pawn, slot)
 	if not pawn then
 		return nil
 	end
-	return registry:getCustomMechUpgradeConfig(utils.getMechType(pawn), slot)
+	return registry:getUpgradeConfigForPawn(pawn, slot)
 end
 
 function mf_texts:_getUpgradeMenuPawn()
@@ -66,7 +66,7 @@ end
 
 function mf_texts:_appliesVanillaBonusOverride(pawn, slot)
 	local config = self:_getCustomUpgradeConfig(pawn, slot)
-	return config and config.coreSlots > 0
+	return config and config.coreSlots > 0 and config.compensateVanillaBonus ~= false
 end
 
 function mf_texts:_getVanillaInnateLabelTextId(slot)
@@ -130,9 +130,8 @@ function mf_texts:_getNoPowerTextForTrackedInnateSlot(pawn, r1)
 		return GetVanillaText(self._notEnoughPowerDefaultText, r1)
 	end
 
-	local mechType = utils.getMechType(pawn)
 	for slot, _ in pairs(self._trackedInnateSlot) do
-		local config = registry:getCustomMechUpgradeConfig(mechType, slot)
+		local config = registry:getUpgradeConfigForPawn(pawn, slot)
 		if config and config.coreSlots > 0 then
 			return GetVanillaText(self._notEnoughPowerDefaultText, tostring(config.coreSlots))
 		end

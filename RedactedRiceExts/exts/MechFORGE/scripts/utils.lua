@@ -68,6 +68,21 @@ function utils.getMechType(vPawn)
 	return nil
 end
 
+function utils.getPilotId(vPawn)
+	if not vPawn then
+		return nil
+	end
+	local pilot = vPawn:GetPilot()
+	if not pilot then
+		return nil
+	end
+	local pilotId = pilot:getIdStr()
+	if pilotId and pilotId ~= "" then
+		return pilotId
+	end
+	return nil
+end
+
 function utils.resolveText(value, vPawn)
 	if value == nil then
 		return nil

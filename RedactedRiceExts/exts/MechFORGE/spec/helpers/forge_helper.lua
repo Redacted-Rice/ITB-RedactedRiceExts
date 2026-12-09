@@ -243,6 +243,7 @@ function M.resetState()
 
 	local registry = M.forge._subobjects.registry
 	registry._byMechType = {}
+	registry._byPilotId = {}
 
 	local stateTracker = M.forge._subobjects.state_tracker
 	stateTracker:_resetAllTrackers()

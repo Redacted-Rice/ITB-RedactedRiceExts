@@ -62,14 +62,23 @@ function mech_forge:exposeAPI()
 	-- utils
 	function mech_forge:isMechUpgradePowered(pawn, slot) return utils.isMechUpgradePowered(pawn, slot) end
 	function mech_forge:getMechType(pawn) return utils.getMechType(pawn) end
+	function mech_forge:getPilotId(pawn) return utils.getPilotId(pawn) end
 
 	-- registry
 	function mech_forge:registerMechUpgrade(...) return mf_registry:registerMechUpgrade(...) end
+	function mech_forge:getUpgradeConfigForPawn(pawn, slot) return mf_registry:getUpgradeConfigForPawn(pawn, slot) end
+
 	function mech_forge:getCustomMechUpgradeConfigs(mechType) return mf_registry:getCustomMechUpgradeConfigs(mechType) end
 	function mech_forge:getCustomMechUpgradeConfig(mechType, slot) return mf_registry:getCustomMechUpgradeConfig(mechType, slot) end
 	function mech_forge:hasCustomMechUpgrades(mechType) return mf_registry:hasCustomMechUpgrades(mechType) end
 	function mech_forge:hasCustomMechUpgrade(mechType, slot) return mf_registry:hasCustomMechUpgrade(mechType, slot) end
 	function mech_forge:listMechsWithCustomUpgrades() return mf_registry:listMechsWithCustomUpgrades() end
+	
+	function mech_forge:getCustomPilotUpgradeConfigs(pilotId) return mf_registry:getCustomPilotUpgradeConfigs(pilotId) end
+	function mech_forge:getCustomPilotUpgradeConfig(pilotId, slot) return mf_registry:getCustomPilotUpgradeConfig(pilotId, slot) end
+	function mech_forge:hasCustomPilotUpgrades(pilotId) return mf_registry:hasCustomPilotUpgrades(pilotId) end
+	function mech_forge:hasCustomPilotUpgrade(pilotId, slot) return mf_registry:hasCustomPilotUpgrade(pilotId, slot) end
+	function mech_forge:listPilotsWithCustomUpgrades() return mf_registry:listPilotsWithCustomUpgrades() end
 end
 
 function mech_forge:init()

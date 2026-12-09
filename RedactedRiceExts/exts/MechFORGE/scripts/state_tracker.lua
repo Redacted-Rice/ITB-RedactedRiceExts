@@ -16,6 +16,7 @@ local SUBMODULE = logger.register("MechFORGE", "StateTracker",
 local hooks = nil
 local utils = nil
 local manager = nil
+local registry = nil
 
 -- Creates and empty pawn state with both upgrade slots empty for tracking
 function mf_state_tracker:_emptyPawnState()
@@ -32,19 +33,30 @@ function mf_state_tracker:_resetAllTrackers()
 		[1] = self:_emptyPawnState(),
 		[2] = self:_emptyPawnState(),
 	}
+	self._trackedPilotId = {
+		[0] = nil,
+		[1] = nil,
+		[2] = nil,
+	}
+	self._trackedUpgradeConfig = {
+		[0] = {},
+		[1] = {},
+		[2] = {},
+	}
 end
 
 function mf_state_tracker:init()
 	hooks = mech_forge._subobjects.hooks
 	utils = mech_forge._subobjects.utils
 	manager = mech_forge._subobjects.manager
+	registry = mech_forge._subobjects.registry
 
 	return self
 end
 
 -------------------- Hook dispatch --------------------
 
-function mf_state_tracker:_fireSlotHooks(pawn, pawnId, slot, oldList, newList)
+function mf_state_tracker:_fireSlotHooks(pawn, pawnId, slot, oldList, newList, oldConfig, newConfig)
 	if not Game then
 		logger.logWarn(SUBMODULE,
 			"skipped mech upgrade hooks for pawn %d slot %s (Game unavailable)",
@@ -52,22 +64,29 @@ function mf_state_tracker:_fireSlotHooks(pawn, pawnId, slot, oldList, newList)
 		return
 	end
 
-	local mechType = utils.getMechType(pawn)
 	local wasPowered = utils.isMechUpgradeCoresPowered(oldList)
 	local isPowered = utils.isMechUpgradeCoresPowered(newList)
+	local configChanged = oldConfig ~= newConfig
 
 	-- Should only be called when its changed
 	logger.logDebug(SUBMODULE,
-			"core changed pawn %d slot %s powered %s->%s",
-			pawnId, slot, tostring(wasPowered), tostring(isPowered))
+			"core changed pawn %d slot %s powered %s->%s configChanged %s",
+			pawnId, slot, tostring(wasPowered), tostring(isPowered), tostring(configChanged))
 
+	hooks.fireMechUpgradeCoreChangedHooks(
+			slot, pawn, pawnId, oldConfig, newConfig, oldList, newList)
 
-	hooks.fireMechUpgradeCoreChangedHooks(slot, pawn, pawnId, mechType, oldList, newList)
-	-- If it transitioned from powered to unpowered or vice versa, fire the appropriate hook
-	if not wasPowered and isPowered then
-		hooks.fireMechUpgradePoweredHooks(slot, pawn, pawnId, mechType, newList)
+	if configChanged then
+		if wasPowered then
+			hooks.fireMechUpgradeUnpoweredHooks(slot, pawn, pawnId, oldConfig, oldList)
+		end
+		if isPowered then
+			hooks.fireMechUpgradePoweredHooks(slot, pawn, pawnId, newConfig, newList)
+		end
+	elseif not wasPowered and isPowered then
+		hooks.fireMechUpgradePoweredHooks(slot, pawn, pawnId, newConfig, newList)
 	elseif wasPowered and not isPowered then
-		hooks.fireMechUpgradeUnpoweredHooks(slot, pawn, pawnId, mechType, oldList)
+		hooks.fireMechUpgradeUnpoweredHooks(slot, pawn, pawnId, oldConfig, oldList)
 	end
 end
 
@@ -95,23 +114,34 @@ function mf_state_tracker:_updatePawnUpgradeState(pawn, pawnId)
 		return
 	end
 
+	local currentPilotId = utils.getPilotId(pawn)
 	local tracked = self._tracked[pawnId]
 	if not tracked then
 		tracked = self:_emptyPawnState()
 		self._tracked[pawnId] = tracked
 	end
 
+	local slotConfigs = self._trackedUpgradeConfig[pawnId]
+
 	for _, slot in pairs(mech_forge.VANILLA_UPGRADES) do
 		local trackedList = tracked[slot]
+		local oldConfig = slotConfigs[slot]
+		local newConfig = registry:getUpgradeConfigForPawn(pawn, slot)
+		local pilotChanged = self._trackedPilotId[pawnId] ~= currentPilotId
 		-- Fire on any change INCLUDING the first one so we trigger when we load
 		-- into a game so we can adjust it there too
-		if not self:_coresMatchTracked(pawn, slot, trackedList) then
+		if not self:_coresMatchTracked(pawn, slot, trackedList)
+				or pilotChanged
+				or oldConfig ~= newConfig then
 			manager:reconcileCustomCoreUpgrade(pawn, slot)
+			newConfig = registry:getUpgradeConfigForPawn(pawn, slot)
 			local newList = self:_getVanillaCores(pawn, slot)
-			self:_fireSlotHooks(pawn, pawnId, slot, trackedList, newList)
+			self:_fireSlotHooks(pawn, pawnId, slot, trackedList, newList, oldConfig, newConfig)
 			tracked[slot] = newList
+			slotConfigs[slot] = newConfig
 		end
 	end
+	self._trackedPilotId[pawnId] = currentPilotId
 end
 
 function mf_state_tracker:_updateSquadUpgradeStates()
