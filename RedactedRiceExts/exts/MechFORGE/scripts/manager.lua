@@ -42,7 +42,7 @@ function mf_manager:_adjustVanillaMoveBonus(vPawn, config, restore)
 end
 
 function mf_manager:_handleVanillaBonusChangeIfNeeded(vPawn, slot, config, restore)
-	if config.coreSlots > 0 then
+	if config.coreSlots > 0 and config.compensateVanillaBonus ~= false then
 		if slot == mech_forge.VANILLA_UPGRADES.HEALTH then
 			self:_adjustVanillaHealthBonus(vPawn, config, restore)
 		elseif slot == mech_forge.VANILLA_UPGRADES.MOVE then
@@ -57,7 +57,13 @@ function mf_manager:_invokeRegisteredCallback(config, field, ...)
 	end
 	local fn = config[field]
 	if fn then
-		fn(...)
+		fn(config, ...)
+	end
+end
+
+function mf_manager:_unpowerCoreIfNeeded(vPawn, coreType)
+	if utils.isCorePowered(coreType) then
+		vPawn:GetMemhackObj():unassignMechCore(coreType)
 	end
 end
 
@@ -68,48 +74,55 @@ function mf_manager:_reconcileCustomCoreUpgrade(vPawn, slot, requiredSlotCount)
 		return false
 	end
 
-	-- If its not partially powered and the size matches, we don't need to do anything
 	local count = mhCores:getSize()
+	local vNewCores = {}
+
+	-- If its not partially powered and the size matches, we don't need to do anything
 	if count == requiredSlotCount and not mhCores:isPartiallyPowered() then
 		return false
 	end
 
-	-- If it is partially powered, we need to fill empty slots or unpower the upgrade
-	local vNewCores = {}
-	local fullyPowered = true
-	for i = 1, requiredSlotCount do
-		vNewCores[i] = mhCores:getAt(i)
-		if not utils.isCorePowered(vNewCores[i]) then
-			local coreType = vPawn:GetMemhackObj():assignMechCore()
-			if coreType ~= memhack.CORE_TYPE_NONE then
-				vNewCores[i] = coreType
-			else
-				fullyPowered = false
-				break
+	-- If we have slots, try to fill them. We know we have some power at this point
+	if mhCores:isAtLeastPartiallyPowered() then
+		local fullyPowered = true
+		for i = 1, requiredSlotCount do
+			vNewCores[i] = mhCores:getAt(i)
+			if not utils.isCorePowered(vNewCores[i]) then
+				local coreType = vPawn:GetMemhackObj():assignMechCore()
+				if coreType ~= memhack.CORE_TYPE_NONE then
+					vNewCores[i] = coreType
+				else
+					fullyPowered = false
+					break
+				end
 			end
 		end
-	end
 
-	-- If it is not fully powered, unpower the upgrade (including any cores assigned so far).
-	if not fullyPowered then
-		for i = 1, requiredSlotCount do
-			if utils.isCorePowered(vNewCores[i]) then
-				vPawn:GetMemhackObj():unassignMechCore(vNewCores[i])
+		-- If it is not fully powered, unpower the upgrade (including any cores assigned so far).
+		if not fullyPowered then
+			for i = 1, requiredSlotCount do
+				self:_unpowerCoreIfNeeded(vPawn, vNewCores[i])
+				vNewCores[i] = memhack.CORE_TYPE_NONE
 			end
+		end
+
+		-- And for any more in the current list not in the new, unpower them
+		for i = requiredSlotCount + 1, count do
+			self:_unpowerCoreIfNeeded(vPawn, mhCores:getAt(i))
+		end
+	elseif requiredSlotCount == 0 then
+		-- If its zero cores but is not currently, remove any cores
+		for i = 1, count do
+			self:_unpowerCoreIfNeeded(vPawn, mhCores:getAt(i))
+		end
+	else
+		-- Not currently powered at all - just make sure the size matches
+		for i = 1, requiredSlotCount do
 			vNewCores[i] = memhack.CORE_TYPE_NONE
 		end
 	end
 
-	-- If its zero cores but is not currently, remove any cores
-	if requiredSlotCount == 0 and count > 0 then
-		for i = 1, count do
-			local coreType = mhCores:getAt(i)
-			if utils.isCorePowered(coreType) then
-				vPawn:GetMemhackObj():unassignMechCore(coreType)
-			end
-		end
-	end
-
+	-- If its not zero cores but is currently, assign the new cores
 	mhCores:setListResizingIfNeeded(vNewCores)
 	return true
 end
@@ -117,11 +130,7 @@ end
 -- Reconcile partial multicore upgrades by either powering them fully
 -- or unpowering them
 function mf_manager:reconcileCustomCoreUpgrade(vPawn, slot)
-	local mechType = utils.getMechType(vPawn)
-	if not mechType then
-		return
-	end
-	local config = mf_registry:getCustomMechUpgradeConfig(mechType, slot)
+	local config = mf_registry:getUpgradeConfigForPawn(vPawn, slot)
 	if not config then
 		return
 	end
@@ -132,27 +141,19 @@ function mf_manager:_subscribeUpgradeCallbackEvents()
 	-- Use internal priority so others can run first if needed for some reason
 	local priority = hooks.INTERNAL_PRIORITY
 
-	hooks.events.onMechUpgradeCoreChanged:subscribe(function(slot, pawn, pawnId, mechType, oldList, newList)
-		local config = mf_registry:getCustomMechUpgradeConfig(mechType, slot)
-		if config then
-			self:_invokeRegisteredCallback(config, "onCoreChanged", slot, pawn, pawnId, mechType, oldList, newList)
-		end
+	hooks.events.onMechUpgradeCoreChanged:subscribe(function(slot, pawn, pawnId, oldConfig, newConfig, oldList, newList)
+		self:_invokeRegisteredCallback(oldConfig, "onCoreChanged", slot, pawn, pawnId, oldList, newList)
+		self:_invokeRegisteredCallback(newConfig, "onCoreChanged", slot, pawn, pawnId, oldList, newList)
 	end, priority)
 
-	hooks.events.onMechUpgradePowered:subscribe(function(slot, pawn, pawnId, mechType, newList)
-		local config = mf_registry:getCustomMechUpgradeConfig(mechType, slot)
-		if config then
-			self:_handleVanillaBonusChangeIfNeeded(pawn, slot, config, false)
-			self:_invokeRegisteredCallback(config, "onPowered", slot, pawn, pawnId, mechType, newList)
-		end
+	hooks.events.onMechUpgradePowered:subscribe(function(slot, pawn, pawnId, config, newList)
+		self:_handleVanillaBonusChangeIfNeeded(pawn, slot, config, false)
+		self:_invokeRegisteredCallback(config, "onPowered", slot, pawn, pawnId, newList)
 	end, priority)
 
-	hooks.events.onMechUpgradeUnpowered:subscribe(function(slot, pawn, pawnId, mechType, oldList)
-		local config = mf_registry:getCustomMechUpgradeConfig(mechType, slot)
-		if config then
-			self:_handleVanillaBonusChangeIfNeeded(pawn, slot, config, true)
-			self:_invokeRegisteredCallback(config, "onUnpowered", slot, pawn, pawnId, mechType, oldList)
-		end
+	hooks.events.onMechUpgradeUnpowered:subscribe(function(slot, pawn, pawnId, config, oldList)
+		self:_handleVanillaBonusChangeIfNeeded(pawn, slot, config, true)
+		self:_invokeRegisteredCallback(config, "onUnpowered", slot, pawn, pawnId, oldList)
 	end, priority)
 
 	logger.logDebug(SUBMODULE, "Subscribed upgrade callback events")
