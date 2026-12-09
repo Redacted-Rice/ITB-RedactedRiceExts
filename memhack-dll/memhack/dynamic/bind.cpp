@@ -7,6 +7,7 @@
 #include "common/game_profile_getter.h"
 #include "lookup_resource_ptr/resolve.h"
 #include "console/console.h"
+#include "squad_disabled_ends_game/patch.h"
 
 namespace dynamic {
 
@@ -24,6 +25,7 @@ BindingReport bind(lua_State* L) {
 
 		// exposed functions/function orchestrators
 		&lookup_resource_ptr::LookupResourcePtr::instance(),
+		&squad_disabled_ends_game::SquadDisabledEndsGame::instance(),
 		&console::Console::instance(),
 	};
 

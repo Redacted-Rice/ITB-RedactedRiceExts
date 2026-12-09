@@ -15,6 +15,8 @@ bool read_s32(uintptr_t addr, int32_t& out);
 
 bool is_readable(uintptr_t addr, size_t len);
 
+bool bytes_equal_at(uintptr_t addr, const std::uint8_t* expected, std::size_t len);
+
 // Near call E8 rel32 at codeAddr. 0 if not a valid readable near call.
 uintptr_t call_target_at(uintptr_t codeAddr);
 

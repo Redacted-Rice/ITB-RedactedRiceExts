@@ -28,6 +28,13 @@ bool is_readable(uintptr_t addr, size_t len) {
 	return SafeMemory::is_access_allowed(reinterpret_cast<void*>(addr), len, false);
 }
 
+bool bytes_equal_at(uintptr_t addr, const std::uint8_t* expected, std::size_t len) {
+	if (!expected || len == 0 || !is_readable(addr, len)) {
+		return false;
+	}
+	return std::memcmp(reinterpret_cast<const void*>(addr), expected, len) == 0;
+}
+
 uintptr_t call_target_at(uintptr_t codeAddr) {
 	uint8_t op = 0;
 	if (!read_u8(codeAddr, op) || op != 0xE8) {
