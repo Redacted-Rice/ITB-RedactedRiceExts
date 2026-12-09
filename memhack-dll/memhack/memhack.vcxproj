@@ -204,6 +204,7 @@
     <ClCompile Include="dynamic\invoke_error.cpp" />
     <ClCompile Include="dynamic\lua_functions.cpp" />
     <ClCompile Include="dynamic\exe_scan.cpp" />
+    <ClCompile Include="dynamic\image_patch.cpp" />
     <ClCompile Include="dynamic\console\utils\branch_scan.cpp" />
     <ClCompile Include="dynamic\console\utils\discover_helpers.cpp" />
     <ClCompile Include="dynamic\common\anchors\null_resource_anchor.cpp" />
@@ -212,6 +213,8 @@
     <ClCompile Include="dynamic\common\string_ctor.cpp" />
     <ClCompile Include="dynamic\common\game_profile_getter.cpp" />
     <ClCompile Include="dynamic\common\game_objects.cpp" />
+    <ClCompile Include="dynamic\squad_disabled_ends_game\patch.cpp" />
+    <ClCompile Include="dynamic\squad_disabled_ends_game\lua_functions.cpp" />
     <ClCompile Include="dynamic\xref_walk.cpp" />
     <ClCompile Include="dynamic\console\console.cpp" />
     <ClCompile Include="dynamic\console\lua_functions.cpp" />
@@ -259,6 +262,7 @@
     <ClInclude Include="dynamic\invoke_error.h" />
     <ClInclude Include="dynamic\lua_functions.h" />
     <ClInclude Include="dynamic\exe_scan.h" />
+    <ClInclude Include="dynamic\image_patch.h" />
     <ClInclude Include="dynamic\console\utils\branch_scan.h" />
     <ClInclude Include="dynamic\console\utils\discover_helpers.h" />
     <ClInclude Include="dynamic\common\anchors\null_resource_anchor.h" />
@@ -268,6 +272,8 @@
     <ClInclude Include="dynamic\common\game_profile_getter.h" />
     <ClInclude Include="dynamic\common\game_objects.h" />
     <ClInclude Include="dynamic\common\layout.h" />
+    <ClInclude Include="dynamic\squad_disabled_ends_game\patch.h" />
+    <ClInclude Include="dynamic\squad_disabled_ends_game\lua_functions.h" />
     <ClInclude Include="dynamic\xref_walk.h" />
     <ClInclude Include="dynamic\console\console.h" />
     <ClInclude Include="dynamic\console\layout.h" />
