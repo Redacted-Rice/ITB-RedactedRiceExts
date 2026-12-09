@@ -89,7 +89,7 @@ Registration: `registerMechUpgrade(mechType, slot, label, options)`.
 
 | Field | Description |
 | --- | --- |
-| `tooltip` | Optional. Same types as `label`. Hangar hover text; generic message if omitted. |
+| `tooltip` | Optional. Same types as `label`. If set will show a tool tip when upgrade is hovered with this text. |
 | `coreSlots` | Optional. Defaults to `1`. Cores required to power the upgrade. |
 | `onPowered` / `onUnpowered` | Optional pair. Both set or both omitted. |
 | `onCoreChanged` | Optional. Any core list change on this slot. |
