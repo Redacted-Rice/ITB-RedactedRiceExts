@@ -26,7 +26,7 @@ function mf_manager:_adjustVanillaHealthBonus(vPawn, config, restore)
 		vPawn:SetHealth(maxHealth + delta)
 	end
 	logger.logDebug(SUBMODULE, "vanilla health %s %s delta %d maxBase %d->%d",
-			restore and "restore" or "revert", config.label, delta, maxBase, maxBase + delta)
+			restore and "restore" or "revert", config.name or slot, delta, maxBase, maxBase + delta)
 end
 
 function mf_manager:_adjustVanillaMoveBonus(vPawn, config, restore)
@@ -38,14 +38,16 @@ function mf_manager:_adjustVanillaMoveBonus(vPawn, config, restore)
 	local moveSpeed = vPawn:GetRawMoveSpeed()
 	vPawn:SetRawMoveSpeed(moveSpeed + delta)
 	logger.logDebug(SUBMODULE, "vanilla move %s %s delta %d move %d->%d",
-			restore and "restore" or "revert", config.label, delta, moveSpeed, moveSpeed + delta)
+			restore and "restore" or "revert", config.name or slot, delta, moveSpeed, moveSpeed + delta)
 end
 
-function mf_manager:_handleVanillaBonusChange(vPawn, slot, config, restore)
-	if slot == mech_forge.VANILLA_UPGRADES.HEALTH then
-		self:_adjustVanillaHealthBonus(vPawn, config, restore)
-	elseif slot == mech_forge.VANILLA_UPGRADES.MOVE then
-		self:_adjustVanillaMoveBonus(vPawn, config, restore)
+function mf_manager:_handleVanillaBonusChangeIfNeeded(vPawn, slot, config, restore)
+	if config.coreSlots > 0 then
+		if slot == mech_forge.VANILLA_UPGRADES.HEALTH then
+			self:_adjustVanillaHealthBonus(vPawn, config, restore)
+		elseif slot == mech_forge.VANILLA_UPGRADES.MOVE then
+			self:_adjustVanillaMoveBonus(vPawn, config, restore)
+		end
 	end
 end
 
@@ -60,12 +62,15 @@ function mf_manager:_invokeRegisteredCallback(config, field, ...)
 end
 
 -- Fills empty sockets from the pawn core pool or clears the upgrade if not enough cores.
-function mf_manager:_reconcilePartialMultiCoreUpgrade(vPawn, slot, requiredSlotCount)
+function mf_manager:_reconcileCustomCoreUpgrade(vPawn, slot, requiredSlotCount)
 	local mhCores = utils.getMechUpgradeMemhackCores(vPawn, slot)
-	-- If its not partially powered, we don't need to do anything
+	if not mhCores then
+		return false
+	end
+
+	-- If its not partially powered and the size matches, we don't need to do anything
 	local count = mhCores:getSize()
-	if not mhCores or
-			(count == requiredSlotCount and not mhCores:isPartiallyPowered()) then
+	if count == requiredSlotCount and not mhCores:isPartiallyPowered() then
 		return false
 	end
 
@@ -94,13 +99,24 @@ function mf_manager:_reconcilePartialMultiCoreUpgrade(vPawn, slot, requiredSlotC
 			vNewCores[i] = memhack.CORE_TYPE_NONE
 		end
 	end
+
+	-- If its zero cores but is not currently, remove any cores
+	if requiredSlotCount == 0 and count > 0 then
+		for i = 1, count do
+			local coreType = mhCores:getAt(i)
+			if utils.isCorePowered(coreType) then
+				vPawn:GetMemhackObj():unassignMechCore(coreType)
+			end
+		end
+	end
+
 	mhCores:setListResizingIfNeeded(vNewCores)
 	return true
 end
 
 -- Reconcile partial multicore upgrades by either powering them fully
 -- or unpowering them
-function mf_manager:reconcilePartialMultiCoreUpgrade(vPawn, slot)
+function mf_manager:reconcileCustomCoreUpgrade(vPawn, slot)
 	local mechType = utils.getMechType(vPawn)
 	if not mechType then
 		return
@@ -109,7 +125,7 @@ function mf_manager:reconcilePartialMultiCoreUpgrade(vPawn, slot)
 	if not config then
 		return
 	end
-	self:_reconcilePartialMultiCoreUpgrade(vPawn, slot, config.coreSlots)
+	self:_reconcileCustomCoreUpgrade(vPawn, slot, config.coreSlots)
 end
 
 function mf_manager:_subscribeUpgradeCallbackEvents()
@@ -126,7 +142,7 @@ function mf_manager:_subscribeUpgradeCallbackEvents()
 	hooks.events.onMechUpgradePowered:subscribe(function(slot, pawn, pawnId, mechType, newList)
 		local config = mf_registry:getCustomMechUpgradeConfig(mechType, slot)
 		if config then
-			self:_handleVanillaBonusChange(pawn, slot, config, false)
+			self:_handleVanillaBonusChangeIfNeeded(pawn, slot, config, false)
 			self:_invokeRegisteredCallback(config, "onPowered", slot, pawn, pawnId, mechType, newList)
 		end
 	end, priority)
@@ -134,7 +150,7 @@ function mf_manager:_subscribeUpgradeCallbackEvents()
 	hooks.events.onMechUpgradeUnpowered:subscribe(function(slot, pawn, pawnId, mechType, oldList)
 		local config = mf_registry:getCustomMechUpgradeConfig(mechType, slot)
 		if config then
-			self:_handleVanillaBonusChange(pawn, slot, config, true)
+			self:_handleVanillaBonusChangeIfNeeded(pawn, slot, config, true)
 			self:_invokeRegisteredCallback(config, "onUnpowered", slot, pawn, pawnId, mechType, oldList)
 		end
 	end, priority)

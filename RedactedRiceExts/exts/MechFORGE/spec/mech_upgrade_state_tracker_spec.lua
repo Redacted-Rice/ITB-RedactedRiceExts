@@ -221,8 +221,10 @@ describe("MechFORGE state tracker", function()
 	end)
 
 	it("reconciles partial multi-core layout on first snapshot", function()
-		forge:registerMechUpgrade("TrackMulti", V.HEALTH, "Heavy Plating", {
-			coreSlots = 2,
+		forge:registerMechUpgrade(V.HEALTH, {
+			mechType = "TrackMulti",
+			name = "Heavy Plating",
+			numCores = 2,
 		})
 		local pawn = helper.createMockPawn({
 			mechType = "TrackMulti",
@@ -243,8 +245,10 @@ describe("MechFORGE state tracker", function()
 	end)
 
 	it("reconciles partial multi-core after baseline when cores change", function()
-		forge:registerMechUpgrade("TrackMultiChange", V.HEALTH, "Heavy Plating", {
-			coreSlots = 2,
+		forge:registerMechUpgrade(V.HEALTH, {
+			mechType = "TrackMultiChange",
+			name = "Heavy Plating",
+			numCores = 2,
 		})
 		local pawn = helper.createMockPawn({
 			mechType = "TrackMultiChange",
