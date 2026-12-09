@@ -106,7 +106,7 @@ function mf_state_tracker:_updatePawnUpgradeState(pawn, pawnId)
 		-- Fire on any change INCLUDING the first one so we trigger when we load
 		-- into a game so we can adjust it there too
 		if not self:_coresMatchTracked(pawn, slot, trackedList) then
-			manager:reconcilePartialMultiCoreUpgrade(pawn, slot)
+			manager:reconcileCustomCoreUpgrade(pawn, slot)
 			local newList = self:_getVanillaCores(pawn, slot)
 			self:_fireSlotHooks(pawn, pawnId, slot, trackedList, newList)
 			tracked[slot] = newList

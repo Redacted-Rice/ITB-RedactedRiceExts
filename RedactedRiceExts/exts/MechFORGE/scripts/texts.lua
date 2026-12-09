@@ -64,13 +64,36 @@ function mf_texts:_getUpgradeMenuPawn()
 	return Game:GetUpgradeSelectedPawn()
 end
 
-function mf_texts:_getUpgradeLabelForSlot(pawn, slot)
-	if not pawn then return nil end
+function mf_texts:_appliesVanillaBonusOverride(pawn, slot)
 	local config = self:_getCustomUpgradeConfig(pawn, slot)
-	if config then
-		return utils.resolveText(config.label, pawn)
+	return config and config.coreSlots > 0
+end
+
+function mf_texts:_getVanillaInnateLabelTextId(slot)
+	if slot == mech_forge.VANILLA_UPGRADES.MOVE then
+		return "Upgrade_MoveLabel"
 	end
-	return nil
+	return "Upgrade_HealthLabel"
+end
+
+-- modApi label override. Nil keeps the vanilla hangar string
+function mf_texts:_getUpgradeLabelOverrideForSlot(pawn, slot)
+	local config = self:_getCustomUpgradeConfig(pawn, slot)
+	if not config or not config.name then
+		return nil
+	end
+	return utils.resolveText(config.name, pawn)
+end
+
+function mf_texts:_getInnateSlotTooltipTitle(pawn, slot)
+	local config = self:_getCustomUpgradeConfig(pawn, slot)
+	if not config then
+		return nil
+	end
+	if config.name then
+		return utils.resolveText(config.name, pawn)
+	end
+	return GetVanillaText(self:_getVanillaInnateLabelTextId(slot))
 end
 
 function mf_texts:_getCustomUpgradeTooltip(pawn, slot)
@@ -110,7 +133,7 @@ function mf_texts:_getNoPowerTextForTrackedInnateSlot(pawn, r1)
 	local mechType = utils.getMechType(pawn)
 	for slot, _ in pairs(self._trackedInnateSlot) do
 		local config = registry:getCustomMechUpgradeConfig(mechType, slot)
-		if config then
+		if config and config.coreSlots > 0 then
 			return GetVanillaText(self._notEnoughPowerDefaultText, tostring(config.coreSlots))
 		end
 	end
@@ -119,14 +142,14 @@ end
 
 function mf_texts:_blankStatUpgradeText(pawn, slot, text, r1, r2, r3)
 	-- If we aren't overrriding this slot, return original text
-	if not pawn or not self:_getCustomUpgradeConfig(pawn, slot) then
+	if not pawn or not self:_appliesVanillaBonusOverride(pawn, slot) then
 		return GetVanillaText(text, r1, r2, r3)
 	end
 	return ""
 end
 
 function mf_texts:_getCombinedStatText(pawn, slot, text, r1, r2, r3)
-	if not self:_getCustomUpgradeConfig(pawn, slot) then
+	if not self:_appliesVanillaBonusOverride(pawn, slot) then
 		return GetVanillaText(text, r1, r2, r3)
 	end
 	local value = self:_upgradeCombinedStatForSlot(pawn, slot)
@@ -136,11 +159,11 @@ end
 
 function mf_texts:_registerTexts()
 	modApi:setText("Upgrade_HealthLabel", memhack.getTextWrappers.basedOnSelectedPawn(function(pawn)
-		return self:_getUpgradeLabelForSlot(pawn, mech_forge.VANILLA_UPGRADES.HEALTH)
+		return self:_getUpgradeLabelOverrideForSlot(pawn, mech_forge.VANILLA_UPGRADES.HEALTH)
 	end))
 
 	modApi:setText("Upgrade_MoveLabel", memhack.getTextWrappers.basedOnSelectedPawn(function(pawn)
-		return self:_getUpgradeLabelForSlot(pawn, mech_forge.VANILLA_UPGRADES.MOVE)
+		return self:_getUpgradeLabelOverrideForSlot(pawn, mech_forge.VANILLA_UPGRADES.MOVE)
 	end))
 
 	-- There are two versions but this is the one called for the mech upgrades. I think
@@ -179,7 +202,7 @@ function mf_texts:_registerReactorSlotTooltip(boxName, loc, slot)
 		getContent = function()
 			local pawn = self:_getUpgradeMenuPawn()
 			self:_trackInnateSlotFromTooltip(boxName, slot)
-			return self:_getUpgradeLabelForSlot(pawn, slot),
+			return self:_getInnateSlotTooltipTitle(pawn, slot),
 					self:_getCustomUpgradeTooltip(pawn, slot)
 		end,
 	})

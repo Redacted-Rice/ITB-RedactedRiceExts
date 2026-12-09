@@ -28,8 +28,8 @@ describe("MechFORGE utils", function()
 			assert.is_false(utils.isMechUpgradeCoresPowered(1))
 		end)
 
-		it("treats an empty table as powered", function()
-			assert.is_true(utils.isMechUpgradeCoresPowered({}))
+		it("treats an empty table as unpowered", function()
+			assert.is_false(utils.isMechUpgradeCoresPowered({}))
 		end)
 
 		it("requires every list entry to be powered", function()

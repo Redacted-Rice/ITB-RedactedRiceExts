@@ -35,44 +35,58 @@ function mf_registry:_validateUpgradeCallbacks(mechType, slot, onPowered, onUnpo
 	return true
 end
 
+function mf_registry:_validateName(name, allowedEmpty, mechType, slot)
+	local nameType = type(name)
+	if name == nil then
+		if allowedEmpty then
+			return true
+		end
+		logger.logError(SUBMODULE,
+			"registerMechUpgrade: options.name is required for %s %s",
+			mechType, slot)
+		return false
+	end
+	if nameType == "string" then
+		if name == "" then
+			logger.logError(SUBMODULE,
+				"registerMechUpgrade: options.name must be non-empty for %s %s",
+				mechType, slot)
+			return false
+		end
+	elseif nameType ~= "function" then
+		logger.logError(SUBMODULE,
+			"registerMechUpgrade: options.name must be a non-empty string or function for %s %s",
+			mechType, slot)
+		return false
+	end
+	return true
+end
+
+function mf_registry:_warnRemoveUpgradeIgnoredOptions(mechType, slot, options)
+	local ignored = {}
+	if options.onPowered then
+		table.insert(ignored, "onPowered")
+	end
+	if options.onUnpowered then
+		table.insert(ignored, "onUnpowered")
+	end
+	if options.onCoreChanged then
+		table.insert(ignored, "onCoreChanged")
+	end
+	if options.numCores ~= nil then
+		table.insert(ignored, "numCores")
+	end
+	if #ignored > 0 then
+		logger.logWarn(SUBMODULE,
+			"registerMechUpgrade: %s ignored when removeUpgrade is true for %s %s",
+			table.concat(ignored, ", "), mechType, slot)
+	end
+end
+
 -- Adds a custom upgrade to the mech in place of the given slot.
--- slot must be mech_forge.VANILLA_UPGRADES.HEALTH or .MOVE
--- label required: A non-empty string, text id, or function(pawn)
--- options optional table: tooltip, coreSlots, onPowered, onUnpowered, onCoreChanged
--- onPowered/onUnpowered optional but both must be set or both omitted
--- Callback args match the respective hooks in hooks.lua
-function mf_registry:registerMechUpgrade(mechType, slot, label, options)
-	if type(mechType) ~= "string" or mechType == "" then
-		logger.logError(SUBMODULE, "registerMechUpgrade: mechType must be a non-empty string")
-		return false
-	end
-
-	if type(label) == "table" then
-		logger.logError(SUBMODULE,
-			"registerMechUpgrade: pass label as the third argument, optional fields in a fourth table for %s %s",
-			mechType, tostring(slot))
-		return false
-	end
-
-	if options == nil then
-		options = {}
-	elseif type(options) ~= "table" then
-		logger.logError(SUBMODULE,
-			"registerMechUpgrade: options must be a table or omitted for %s %s",
-			mechType, tostring(slot))
-		return false
-	end
-
-	local tooltip = options.tooltip
-	local onPowered = options.onPowered
-	local onUnpowered = options.onUnpowered
-	local onCoreChanged = options.onCoreChanged
-	local coreSlots = 1
-	if options.coreSlots ~= nil then
-		coreSlots = options.coreSlots
-	end
-
-	-- Ensure its a valid slot
+-- registerMechUpgrade(slot, options)
+-- See wiki or user guide for options supported/required
+function mf_registry:registerMechUpgrade(slot, options)
 	if not utils.isValidUpgradeSlot(slot) then
 		logger.logError(SUBMODULE,
 			"registerMechUpgrade: slot must be mech_forge.VANILLA_UPGRADES.HEALTH or .MOVE, got %s",
@@ -80,33 +94,56 @@ function mf_registry:registerMechUpgrade(mechType, slot, label, options)
 		return false
 	end
 
-	-- Require a label
-	local labelType = type(label)
-	if labelType == "string" then
-		if label == "" then
-			logger.logError(SUBMODULE, "registerMechUpgrade: label must be non-empty for %s %s", mechType, slot)
+	if type(options) ~= "table" then
+		logger.logError(SUBMODULE, "registerMechUpgrade: options must be a table for slot %s", slot)
+		return false
+	end
+
+	local mechType = options.mechType
+	if type(mechType) ~= "string" or mechType == "" then
+		logger.logError(SUBMODULE,
+			"registerMechUpgrade: options.mechType must be a non-empty string for slot %s",
+			slot)
+		return false
+	end
+
+	local name = options.name
+	local tooltip = options.tooltip
+	local onPowered = options.onPowered
+	local onUnpowered = options.onUnpowered
+	local onCoreChanged = options.onCoreChanged
+	local removeUpgrade = options.removeUpgrade == true
+	local numCores = options.numCores
+
+	if removeUpgrade then
+		if not self:_validateName(name, true, mechType, slot) then
 			return false
 		end
-	elseif labelType ~= "function" then
-		logger.logError(SUBMODULE,
-			"registerMechUpgrade: label must be a non-empty string or function for %s %s",
-			mechType, slot)
-		return false
+		self:_warnRemoveUpgradeIgnoredOptions(mechType, slot, options)
+		onPowered = nil
+		onUnpowered = nil
+		onCoreChanged = nil
+		numCores = 0
+	else
+		if not self:_validateName(name, false, mechType, slot) then
+			return false
+		end
+		if not self:_validateUpgradeCallbacks(mechType, slot, onPowered, onUnpowered, onCoreChanged) then
+			return false
+		end
+
+		if numCores ~= nil then
+			if type(numCores) ~= "number" or numCores ~= math.floor(numCores) or numCores <= 1 then
+				logger.logError(SUBMODULE,
+					"registerMechUpgrade: numCores must be an integer greater than 1 when set for %s %s",
+					mechType, slot)
+				return false
+			end
+		else
+			numCores = 1
+		end
 	end
 
-	if not self:_validateUpgradeCallbacks(mechType, slot, onPowered, onUnpowered, onCoreChanged) then
-		return false
-	end
-
-	-- Ensure its a valid int
-	if type(coreSlots) ~= "number" or coreSlots < 0 then
-		logger.logError(SUBMODULE,
-			"registerMechUpgrade: coreSlots must be a non-negative integer for %s %s",
-			mechType, slot)
-		return false
-	end
-
-	-- Set the entry for the mech
 	local entry = self._byMechType[mechType]
 	if not entry then
 		entry = {}
@@ -132,9 +169,10 @@ function mf_registry:registerMechUpgrade(mechType, slot, label, options)
 	end
 
 	entry[slot] = {
-		label = label,
+		name = name,
 		tooltip = tooltip,
-		coreSlots = coreSlots,
+		coreSlots = numCores,
+		removeUpgrade = removeUpgrade,
 		onPowered = onPowered,
 		onUnpowered = onUnpowered,
 		onCoreChanged = onCoreChanged,

@@ -15,6 +15,9 @@ function utils.isMechUpgradeCoresPowered(vCores)
 	if type(vCores) ~= "table" then
 		return false
 	end
+	if #vCores == 0 then
+		return false
+	end
 	for i = 1, #vCores do
 		if not utils.isCorePowered(vCores[i]) then
 			return false
@@ -39,6 +42,10 @@ end
 
 function utils.isMechUpgradePowered(vPawn, slot)
 	if not utils.isValidUpgradeSlot(slot) then
+		return false
+	end
+	local mhCores = utils.getMechUpgradeMemhackCores(vPawn, slot)
+	if mhCores and mhCores:getSize() == 0 then
 		return false
 	end
 	if slot == mech_forge.VANILLA_UPGRADES.HEALTH then

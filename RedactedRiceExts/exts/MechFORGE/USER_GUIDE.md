@@ -58,18 +58,36 @@ Slots (use these constants, not raw strings):
 * `mech_forge.VANILLA_UPGRADES.HEALTH`
 * `mech_forge.VANILLA_UPGRADES.MOVE`
 
-`mechType` must match the pawn type string from your mech definition - the same value as `pawn:GetType()`.
+Registration: `registerMechUpgrade(slot, options)`.
 
-Minimal label only example:
+* `slot` is `mech_forge.VANILLA_UPGRADES.HEALTH` or `.MOVE`.
+* `options` is a table:
+
+| Field | Description |
+| --- | --- |
+| `mechType` | **Required.** Pawn type string from your mech definition (`pawn:GetType()`). |
+| `name` | Required for custom upgrades (non-empty string, text id, or `function(pawn)`). Optional when `removeUpgrade` is true. |
+| `tooltip` | Optional. Same types as `name`. Hangar hover tooltip text when set. Otherwise no tooltip will be shown. |
+| `numCores` | Optional. Integer greater than 1 for multi-reactor layouts. Single core upgrades can omit this field. |
+| `removeUpgrade` | Optional. Defaults to `false`. When `true`, clears the innate reactor row (zero core sockets). Cannot be combined with `numCores` or `onPowered` / `onUnpowered` / `onCoreChanged` (warnings if callbacks are passed). Tooltip and `name` still apply. Vanilla stat compensation is not applied. |
+| `onPowered` / `onUnpowered` | Optional pair. Both set or both omitted. |
+| `onCoreChanged` | Optional. Any core list change on this slot. |
+
+Minimal example:
 
 ```lua
-mech_forge:registerMechUpgrade("MyCustomMech", mech_forge.VANILLA_UPGRADES.HEALTH, "Cool Effect")
+mech_forge:registerMechUpgrade(mech_forge.VANILLA_UPGRADES.HEALTH, {
+  mechType = "MyCustomMech",
+  name = "Cool Effect",
+})
 ```
 
 Example with callbacks:
 
 ```lua
-mech_forge:registerMechUpgrade("MyCustomMech", mech_forge.VANILLA_UPGRADES.HEALTH, "Cool Effect", {
+mech_forge:registerMechUpgrade(mech_forge.VANILLA_UPGRADES.HEALTH, {
+  mechType = "MyCustomMech",
+  name = "Cool Effect",
   onPowered = function(slot, pawn, pawnId, mechType, newList)
     -- slot just became fully powered (every entry in newList is a powered core type)
   end,
@@ -82,19 +100,7 @@ mech_forge:registerMechUpgrade("MyCustomMech", mech_forge.VANILLA_UPGRADES.HEALT
 })
 ```
 
-Registration: `registerMechUpgrade(mechType, slot, label, options)`.
-
-* `label` is a non empty string, text id, or `function(pawn)` returning a string to use for the title/displayed text for the upgrade.
-* `options` is an optional table of:
-
-| Field | Description |
-| --- | --- |
-| `tooltip` | Optional. Same types as `label`. If set will show a tool tip when upgrade is hovered with this text. |
-| `coreSlots` | Optional. Defaults to `1`. Cores required to power the upgrade. |
-| `onPowered` / `onUnpowered` | Optional pair. Both set or both omitted. |
-| `onCoreChanged` | Optional. Any core list change on this slot. |
-
-`oldList` and `newList` are Lua tables of `memhack.CORE_TYPE_*` values (one per reactor slot). With `coreSlots` greater than 1, every slot must be powered for `onPowered` to run. A partially filled layout is treated as unpowered until reconcile fills it or clears it.
+`oldList` and `newList` are Lua tables of `memhack.CORE_TYPE_*` values (one per reactor slot). With `numCores` greater than 1, every slot must be powered for `onPowered` to run. A partially filled layout is treated as unpowered until reconcile fills it or clears it.
 
 Note: The callbacks are optional but its expected you will want to use one or the other to apply the effects of your custom upgrade. You could do this a different way though if it makes sense for your use case.
 
