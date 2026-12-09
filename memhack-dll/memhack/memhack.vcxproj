@@ -211,6 +211,7 @@
     <ClCompile Include="dynamic\common\lua_functions.cpp" />
     <ClCompile Include="dynamic\common\string_ctor.cpp" />
     <ClCompile Include="dynamic\common\game_profile_getter.cpp" />
+    <ClCompile Include="dynamic\common\game_objects.cpp" />
     <ClCompile Include="dynamic\xref_walk.cpp" />
     <ClCompile Include="dynamic\console\console.cpp" />
     <ClCompile Include="dynamic\console\lua_functions.cpp" />
@@ -224,6 +225,11 @@
     <ClCompile Include="dynamic\console\command_rich.cpp" />
     <ClCompile Include="dynamic\console\command_unlock.cpp" />
     <ClCompile Include="dynamic\console\command_xp.cpp" />
+    <ClCompile Include="dynamic\console\command_win.cpp" />
+    <ClCompile Include="dynamic\console\command_kill.cpp" />
+    <ClCompile Include="dynamic\console\command_instantwin.cpp" />
+    <ClCompile Include="dynamic\console\command_timetravel.cpp" />
+    <ClCompile Include="dynamic\console\command_cores.cpp" />
     <ClCompile Include="dynamic\lookup_resource_ptr\lua_functions.cpp" />
     <ClCompile Include="dynamic\lookup_resource_ptr\resolve.cpp" />
     <ClCompile Include="process.cpp" />
@@ -260,6 +266,8 @@
     <ClInclude Include="dynamic\common\lua_functions.h" />
     <ClInclude Include="dynamic\common\string_ctor.h" />
     <ClInclude Include="dynamic\common\game_profile_getter.h" />
+    <ClInclude Include="dynamic\common\game_objects.h" />
+    <ClInclude Include="dynamic\common\layout.h" />
     <ClInclude Include="dynamic\xref_walk.h" />
     <ClInclude Include="dynamic\console\console.h" />
     <ClInclude Include="dynamic\console\layout.h" />
@@ -274,6 +282,11 @@
     <ClInclude Include="dynamic\console\command_rich.h" />
     <ClInclude Include="dynamic\console\command_unlock.h" />
     <ClInclude Include="dynamic\console\command_xp.h" />
+    <ClInclude Include="dynamic\console\command_win.h" />
+    <ClInclude Include="dynamic\console\command_kill.h" />
+    <ClInclude Include="dynamic\console\command_instantwin.h" />
+    <ClInclude Include="dynamic\console\command_timetravel.h" />
+    <ClInclude Include="dynamic\console\command_cores.h" />
     <ClInclude Include="dynamic\lookup_resource_ptr\resolve.h" />
     <ClInclude Include="dynamic\lookup_resource_ptr\lua_functions.h" />
     <ClInclude Include="process.h" />

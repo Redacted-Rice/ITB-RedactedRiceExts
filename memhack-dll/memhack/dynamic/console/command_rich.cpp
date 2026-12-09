@@ -4,6 +4,7 @@
 #include "console.h"
 #include "utils/branch_scan.h"
 #include "utils/invoke_helpers.h"
+#include "../common/game_objects.h"
 #include "../exe_scan.h"
 #include "../invoke_error.h"
 #include "../xref_walk.h"
@@ -55,7 +56,7 @@ int invoke_rich_step(lua_State* L, void* fn, const char* label, const char* entr
 	std::string err;
 
 	std::uintptr_t game = 0;
-	if (!utils::game_map_addr(L, &game, err)) {
+	if (!dynamic::common::game_objects::game_map_addr(L, &game, err)) {
 		return utils::push_fail(L, entry, err);
 	}
 
@@ -63,10 +64,12 @@ int invoke_rich_step(lua_State* L, void* fn, const char* label, const char* entr
 		return utils::push_fail(L, entry, "handler not bound");
 	}
 
-	auto* target = reinterpret_cast<std::uint8_t*>(game + kGameRichResourcesFieldDisp);
+	auto* console = reinterpret_cast<std::uint8_t*>(game + kGameConsoleDisp);
+	auto* target = console + kConsoleResourcesFieldDisp;
 	if (!SafeMemory::is_access_allowed(target, 0x40, true)) {
 		std::ostringstream msg;
-		msg << "Game+0x" << std::hex << kGameRichResourcesFieldDisp << " is not writable; refusing native call";
+		msg << "GameplayConsole+0x" << std::hex << kConsoleResourcesFieldDisp
+		    << " is not writable; refusing native call";
 		return utils::push_fail(L, entry, msg.str());
 	}
 	if (!utils::guarded_thiscall_1(fn, target, amount)) {

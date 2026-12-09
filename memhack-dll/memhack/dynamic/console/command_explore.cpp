@@ -3,6 +3,7 @@
 #include "layout.h"
 #include "utils/discover_helpers.h"
 #include "utils/invoke_helpers.h"
+#include "../common/game_objects.h"
 #include "../exe_scan.h"
 #include "../invoke_error.h"
 #include "../xref_walk.h"
@@ -142,7 +143,7 @@ int CommandExplore::invoke(lua_State* L) {
 
 	std::string err;
 	std::uintptr_t game = 0;
-	if (!utils::game_map_addr(L, &game, err)) {
+	if (!dynamic::common::game_objects::game_map_addr(L, &game, err)) {
 		return utils::push_fail(L, "explore", err);
 	}
 
@@ -153,9 +154,8 @@ int CommandExplore::invoke(lua_State* L) {
 
 	std::uint32_t begin = 0;
 	std::uint32_t end = 0;
-	const auto* gameBase = reinterpret_cast<const std::uint8_t*>(game);
-	if (!utils::read_dword(gameBase + kGameIslandVectorBeginDisp, &begin) ||
-	    !utils::read_dword(gameBase + kGameIslandVectorEndDisp, &end)) {
+	if (!dynamic::common::game_objects::read_dword(map + kExploreMapIslandVectorBeginDisp, &begin) ||
+	    !dynamic::common::game_objects::read_dword(map + kExploreMapIslandVectorEndDisp, &end)) {
 		return utils::push_fail(L, "explore", "island list is not readable; refusing native call");
 	}
 
