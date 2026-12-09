@@ -10,6 +10,12 @@
 #include "command_rich.h"
 #include "command_unlock.h"
 #include "command_xp.h"
+#include "command_win.h"
+#include "command_kill.h"
+#include "command_instantwin.h"
+#include "command_timetravel.h"
+#include "command_cores.h"
+#include "utils/invoke_helpers.h"
 
 namespace dynamic::console {
 
@@ -73,6 +79,26 @@ int lua_xp(lua_State* L) {
 	return command_xp::CommandXp::instance().invoke(L);
 }
 
+int lua_win(lua_State* L) {
+	return command_win::CommandWin::instance().invoke(L);
+}
+
+int lua_kill(lua_State* L) {
+	return command_kill::CommandKill::instance().invoke(L);
+}
+
+int lua_instant_win(lua_State* L) {
+	return command_instantwin::CommandInstantWin::instance().invoke(L);
+}
+
+int lua_time_travel(lua_State* L) {
+	return command_timetravel::CommandTimeTravel::instance().invoke(L);
+}
+
+int lua_cores(lua_State* L) {
+	return command_cores::CommandCores::instance().invoke(L);
+}
+
 void set_fn(lua_State* L, const char* name, lua_CFunction fn) {
 	lua_pushstring(L, name);
 	lua_pushcfunction(L, fn);
@@ -98,6 +124,11 @@ void add_lua_functions(lua_State* L) {
 	set_fn(L, "unlockAll", lua_unlock_all);
 	set_fn(L, "unlockAllAchievements", lua_unlock_all_achievements);
 	set_fn(L, "xp", lua_xp);
+	set_fn(L, "win", lua_win);
+	set_fn(L, "kill", lua_kill);
+	set_fn(L, "instantWin", lua_instant_win);
+	set_fn(L, "timeTravel", lua_time_travel);
+	set_fn(L, "cores", lua_cores);
 
 	lua_setfield(L, -2, "console");
 }

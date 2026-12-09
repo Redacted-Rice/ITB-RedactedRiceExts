@@ -9,6 +9,11 @@
 #include "command_rich.h"
 #include "command_unlock.h"
 #include "command_xp.h"
+#include "command_win.h"
+#include "command_kill.h"
+#include "command_instantwin.h"
+#include "command_timetravel.h"
+#include "command_cores.h"
 #include "../../log.h"
 
 #include <sstream>
@@ -31,6 +36,11 @@ void Console::reset() {
 	command_rich::CommandRich::instance().reset();
 	command_unlock::CommandUnlock::instance().reset();
 	command_xp::CommandXp::instance().reset();
+	command_win::CommandWin::instance().reset();
+	command_kill::CommandKill::instance().reset();
+	command_instantwin::CommandInstantWin::instance().reset();
+	command_timetravel::CommandTimeTravel::instance().reset();
+	command_cores::CommandCores::instance().reset();
 }
 
 void Console::bind(dynamic::BindingReport& report, lua_State* L) {
@@ -47,8 +57,18 @@ void Console::bind(dynamic::BindingReport& report, lua_State* L) {
 	command_rich::CommandRich::instance().bind(report, L);
 	command_unlock::CommandUnlock::instance().bind(report, L);
 	command_xp::CommandXp::instance().bind(report, L);
+	command_win::CommandWin::instance().bind(report, L);
+	command_kill::CommandKill::instance().bind(report, L);
+	command_instantwin::CommandInstantWin::instance().bind(report, L);
+	command_timetravel::CommandTimeTravel::instance().bind(report, L);
+	command_cores::CommandCores::instance().bind(report, L);
 
 	if (!command_ach::CommandAch::instance().is_bound()
+	    && !command_win::CommandWin::instance().is_bound()
+	    && !command_kill::CommandKill::instance().is_bound()
+	    && !command_instantwin::CommandInstantWin::instance().is_bound()
+	    && !command_timetravel::CommandTimeTravel::instance().is_bound()
+	    && !command_cores::CommandCores::instance().is_bound()
 	    && !command_boss::CommandBoss::instance().is_bound()
 	    && !command_explore::CommandExplore::instance().is_bound()
 	    && !command_final::CommandFinal::instance().is_bound()
@@ -81,8 +101,18 @@ void Console::log_bound_sites(lua_State* L) const {
 	    << " people=" << command_people::CommandPeople::instance().is_bound()
 	    << " rich=" << command_rich::CommandRich::instance().is_bound()
 	    << " unlock=" << command_unlock::CommandUnlock::instance().is_bound()
-	    << " xp=" << command_xp::CommandXp::instance().is_bound();
+	    << " xp=" << command_xp::CommandXp::instance().is_bound()
+	    << " win=" << command_win::CommandWin::instance().is_bound()
+	    << " kill=" << command_kill::CommandKill::instance().is_bound()
+	    << " instantwin=" << command_instantwin::CommandInstantWin::instance().is_bound()
+	    << " time_travel=" << command_timetravel::CommandTimeTravel::instance().is_bound()
+	    << " cores=" << command_cores::CommandCores::instance().is_bound();
 	log(L, msg.str());
+	command_win::CommandWin::instance().log_bound_sites(L);
+	command_kill::CommandKill::instance().log_bound_sites(L);
+	command_instantwin::CommandInstantWin::instance().log_bound_sites(L);
+	command_timetravel::CommandTimeTravel::instance().log_bound_sites(L);
+	command_cores::CommandCores::instance().log_bound_sites(L);
 }
 
 void log_discovered_command(lua_State* L, const char* command, const std::string& detail) {
