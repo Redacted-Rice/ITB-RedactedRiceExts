@@ -66,6 +66,9 @@ local function makeCoreListMock(storageRef)
 		return isCorePowered(storageRef[idx])
 	end
 	function mock:isPartiallyPowered()
+		if #storageRef == 0 then
+			return false
+		end
 		local foundPowered = false
 		local foundUnpowered = false
 		for i = 1, #storageRef do
@@ -76,6 +79,14 @@ local function makeCoreListMock(storageRef)
 			end
 		end
 		return foundPowered and foundUnpowered
+	end
+	function mock:isAtLeastPartiallyPowered()
+		for i = 1, #storageRef do
+			if isCorePowered(storageRef[i]) then
+				return true
+			end
+		end
+		return false
 	end
 	function mock:isFullyPowered()
 		if #storageRef < 1 then
@@ -186,6 +197,20 @@ function M.createMockPawn(params)
 	end
 	pawn.SetRawMoveSpeed = function(self, value)
 		self._rawMoveSpeed = value
+	end
+
+	pawn.GetPilot = function()
+		if params.pilot then
+			return params.pilot
+		end
+		if params.pilotId then
+			return {
+				getIdStr = function()
+					return params.pilotId
+				end,
+			}
+		end
+		return nil
 	end
 
 	return pawn

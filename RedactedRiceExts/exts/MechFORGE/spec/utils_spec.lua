@@ -92,6 +92,17 @@ describe("MechFORGE utils", function()
 		end)
 	end)
 
+	describe("getPilotId", function()
+		it("reads pilot id from pawn GetPilot memhack struct", function()
+			local pawn = helper.createMockPawn({ pilotId = "Pilot_Test" })
+			assert.are.equal("Pilot_Test", utils.getPilotId(pawn))
+		end)
+
+		it("returns nil when no pilot is assigned", function()
+			assert.is_nil(utils.getPilotId(helper.createMockPawn()))
+		end)
+	end)
+
 	describe("getMechType", function()
 		it("returns non-empty pawn type strings", function()
 			local pawn = helper.createMockPawn({ mechType = "PrimeMech" })

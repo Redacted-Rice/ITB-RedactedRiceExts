@@ -1,6 +1,7 @@
 local helper = require("helpers/forge_helper")
 local forge = helper.forge
 local manager = forge._subobjects.manager
+local registry = forge._subobjects.registry
 local utils = forge._subobjects.utils
 local V = forge.VANILLA_UPGRADES
 
@@ -103,10 +104,46 @@ describe("MechFORGE upgrade manager", function()
 				health = 5,
 			})
 
-			forge.hooks.fireMechUpgradePoweredHooks(
-					V.HEALTH, pawn, 0, "RemovedMech", {})
+			local config = registry:getUpgradeConfigForPawn(pawn, V.HEALTH)
+			forge.hooks.fireMechUpgradePoweredHooks(V.HEALTH, pawn, 0, config, {})
 
 			assert.are.equal(5, pawn:GetMaxBaseHealth())
+		end)
+
+		it("uses pilot upgrade callbacks when a pilot override is equipped", function()
+			local poweredCount = 0
+			forge:registerMechUpgrade(V.HEALTH, {
+				mechType = "PilotMgrMech",
+				name = "Mech upgrade",
+				onPowered = function()
+					poweredCount = poweredCount + 100
+				end,
+				onUnpowered = function() end,
+			})
+			forge:registerMechUpgrade(V.HEALTH, {
+				pilotId = "Pilot_Forge",
+				name = "Pilot upgrade",
+				onPowered = function()
+					poweredCount = poweredCount + 1
+				end,
+				onUnpowered = function() end,
+			})
+
+			local pawn = helper.createMockPawn({
+				mechType = "PilotMgrMech",
+				pilotId = "Pilot_Forge",
+				maxBaseHealth = 5,
+				maxHealth = 5,
+				health = 5,
+			})
+			helper.setUpgradeMenuOpen(true)
+
+			local config = registry:getUpgradeConfigForPawn(pawn, V.HEALTH)
+			forge.hooks.fireMechUpgradePoweredHooks(
+					V.HEALTH, pawn, 0, config, { memhack.CORE_TYPE_NORMAL })
+
+			assert.are.equal(1, poweredCount)
+			assert.are.equal(3, pawn:GetMaxBaseHealth())
 		end)
 
 		it("runs registered onPowered via event wiring when core hook fires", function()
@@ -127,50 +164,38 @@ describe("MechFORGE upgrade manager", function()
 				health = 5,
 			})
 
+			local config = registry:getUpgradeConfigForPawn(pawn, V.HEALTH)
 			forge.hooks.fireMechUpgradePoweredHooks(
-					V.HEALTH, pawn, 0, "MgrMech", { memhack.CORE_TYPE_NORMAL })
+					V.HEALTH, pawn, 0, config, { memhack.CORE_TYPE_NORMAL })
 
 			assert.are.equal(1, poweredCount)
 			assert.are.equal(3, pawn:GetMaxBaseHealth())
 		end)
 	end)
 
-	describe("multi-core layout", function()
-		it("does not resize innate lists until size already matches numCores", function()
-			forge:registerMechUpgrade(V.HEALTH, {
-				mechType = "MultiMech",
-				name = "Heavy Plating",
-				numCores = 4,
-			})
+	describe("reconcile core layouts", function()
+		it("noops when slot count matches and cores are not partial", function()
 			local pawn = helper.createMockPawn({
-				mechType = "MultiMech",
-				hpCores = { memhack.CORE_TYPE_NORMAL },
-			})
-
-			assert.are.equal(1, utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getSize())
-			assert.are.same({ memhack.CORE_TYPE_NORMAL },
-					utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getList())
-		end)
-
-		it("rewrites the list when size already equals numCores", function()
-			forge:registerMechUpgrade(V.HEALTH, {
-				mechType = "SizedMech",
-				name = "Heavy Plating",
-				numCores = 3,
-			})
-			local pawn = helper.createMockPawn({
-				mechType = "SizedMech",
 				hpCores = {
-					memhack.CORE_TYPE_NORMAL,
 					memhack.CORE_TYPE_NONE,
-					memhack.CORE_TYPE_SKILL_BONUS,
+					memhack.CORE_TYPE_NONE,
 				},
 			})
 
+			assert.is_false(manager:_reconcileCustomCoreUpgrade(pawn, V.HEALTH, 2))
+		end)
+
+		it("fills when vanilla leaves a single core in a multi-core layout after power-on", function()
+			local pawn = helper.createMockPawn({
+				mechType = "SingleAssignMech",
+				hpCores = { memhack.CORE_TYPE_SKILL_BONUS },
+			})
+
+			manager:_reconcileCustomCoreUpgrade(pawn, V.HEALTH, 2)
+
 			assert.are.same({
-				memhack.CORE_TYPE_NORMAL,
-				memhack.CORE_TYPE_NONE,
 				memhack.CORE_TYPE_SKILL_BONUS,
+				memhack.CORE_TYPE_NORMAL,
 			}, utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getList())
 		end)
 
@@ -229,6 +254,43 @@ describe("MechFORGE upgrade manager", function()
 				memhack.CORE_TYPE_NONE,
 			}, utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getList())
 			assert.are.same({ memhack.CORE_TYPE_NORMAL }, unassigned)
+		end)
+
+		it("returns dropped cores to the pool when shrinking below current layout size", function()
+			local unassigned = {}
+			local pawn = helper.createMockPawn({
+				hpCores = {
+					memhack.CORE_TYPE_NORMAL,
+					memhack.CORE_TYPE_SKILL_BONUS,
+				},
+				unassignMechCore = function(_, coreType)
+					table.insert(unassigned, coreType)
+					return coreType
+				end,
+			})
+
+			manager:_reconcileCustomCoreUpgrade(pawn, V.HEALTH, 1)
+
+			assert.are.same({ memhack.CORE_TYPE_NORMAL },
+					utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getList())
+			assert.are.same({ memhack.CORE_TYPE_SKILL_BONUS }, unassigned)
+		end)
+
+		it("grows with empty sockets when the layout is unpowered", function()
+			local assigned = 0
+			local pawn = helper.createMockPawn({
+				hpCores = {},
+				assignMechCore = function()
+					assigned = assigned + 1
+					return memhack.CORE_TYPE_NORMAL
+				end,
+			})
+
+			assert.is_true(manager:_reconcileCustomCoreUpgrade(pawn, V.HEALTH, 1))
+
+			assert.are.same({ memhack.CORE_TYPE_NONE },
+					utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getList())
+			assert.are.equal(0, assigned)
 		end)
 
 		it("shrinks innate cores to length zero when required core count is zero", function()
