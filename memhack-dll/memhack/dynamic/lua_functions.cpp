@@ -1,10 +1,10 @@
 #include "stdafx.h"
 #include "lua_functions.h"
-#include "bind.h"
-#include "common/lua_functions.h"
-#include "lookup_resource_ptr/lua_functions.h"
-#include "squad_disabled_ends_game/lua_functions.h"
-#include "console/lua_functions.h"
+#include "bind/bind.h"
+#include "modules/common/lua_functions.h"
+#include "modules/lookup_resource_ptr/lua_functions.h"
+#include "modules/squad_disabled_ends_game/lua_functions.h"
+#include "modules/console/lua_functions.h"
 #include <string>
 
 namespace {
