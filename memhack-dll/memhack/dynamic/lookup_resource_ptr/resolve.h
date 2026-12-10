@@ -1,5 +1,5 @@
-#ifndef LOOKUP_RESOURCE_PTR_RESOLVE_H
-#define LOOKUP_RESOURCE_PTR_RESOLVE_H
+#ifndef DYNAMIC_LOOKUP_RESOURCE_PTR_RESOLVE_H
+#define DYNAMIC_LOOKUP_RESOURCE_PTR_RESOLVE_H
 
 #include "../interfaces.h"
 
@@ -7,7 +7,7 @@
 
 struct lua_State;
 
-namespace lookup_resource_ptr {
+namespace dynamic::lookup_resource_ptr {
 
 struct Sites {
 	uintptr_t lookupFn = 0;
@@ -33,6 +33,6 @@ private:
 
 uintptr_t by_path(lua_State* L, const char* path);
 
-} // namespace lookup_resource_ptr
+} // namespace dynamic::lookup_resource_ptr
 
 #endif
