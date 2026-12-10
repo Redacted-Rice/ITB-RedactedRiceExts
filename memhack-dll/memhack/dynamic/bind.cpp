@@ -24,7 +24,7 @@ BindingReport bind(lua_State* L) {
 		&common::game_profile_getter::GameProfileGetter::instance(),
 
 		// exposed functions/function orchestrators
-		&lookup_resource_ptr::LookupResourcePtr::instance(),
+		&dynamic::lookup_resource_ptr::LookupResourcePtr::instance(),
 		&squad_disabled_ends_game::SquadDisabledEndsGame::instance(),
 		&console::Console::instance(),
 	};
