@@ -1,0 +1,347 @@
+#include "stdafx.h"
+#include "exe_scan.h"
+#include "../../../safememory.h"
+
+#include <cstring>
+
+bool read_u8(uintptr_t addr, uint8_t& out) {
+	if (!SafeMemory::is_access_allowed(reinterpret_cast<void*>(addr), 1, false)) {
+		return false;
+	}
+	memcpy(&out, reinterpret_cast<const void*>(addr), 1);
+	return true;
+}
+
+bool read_s32(uintptr_t addr, int32_t& out) {
+	uint8_t b[4];
+	for (int i = 0; i < 4; ++i) {
+		if (!read_u8(addr + static_cast<uintptr_t>(i), b[i])) {
+			return false;
+		}
+	}
+	const uint32_t u = b[0] + (b[1] << 8) + (b[2] << 16) + (b[3] << 24);
+	out = static_cast<int32_t>(u);
+	return true;
+}
+
+bool is_readable(uintptr_t addr, size_t len) {
+	return SafeMemory::is_access_allowed(reinterpret_cast<void*>(addr), len, false);
+}
+
+bool bytes_equal_at(uintptr_t addr, const std::uint8_t* expected, std::size_t len) {
+	if (!expected || len == 0 || !is_readable(addr, len)) {
+		return false;
+	}
+	return std::memcmp(reinterpret_cast<const void*>(addr), expected, len) == 0;
+}
+
+uintptr_t call_target_at(uintptr_t codeAddr) {
+	uint8_t op = 0;
+	if (!read_u8(codeAddr, op) || op != 0xE8) {
+		return 0;
+	}
+	int32_t rel = 0;
+	if (!read_s32(codeAddr + 1, rel)) {
+		return 0;
+	}
+	return codeAddr + 5 + static_cast<uintptr_t>(static_cast<intptr_t>(rel));
+}
+
+bool same_code_addr(uintptr_t a, uintptr_t b, uintptr_t imageBase) {
+	if (a == 0 || b == 0) {
+		return false;
+	}
+	if (a == b) {
+		return true;
+	}
+	return imageBase != 0 && (a - imageBase) == (b - imageBase);
+}
+
+bool is_near_call_to(uintptr_t at, uintptr_t target, uintptr_t imageBase) {
+	uint8_t op = 0;
+	if (!read_u8(at, op) || op != 0xE8) {
+		return false;
+	}
+	return same_code_addr(call_target_at(at), target, imageBase);
+}
+
+namespace {
+
+constexpr std::uint8_t kSehPrefix[] = { 0x55, 0x8B, 0xEC, 0x6A, 0xFF, 0x68 };
+
+const IMAGE_NT_HEADERS32* nt_headers32(const ExeImageInfo& exe) {
+	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
+	if (!exe_rva_readable(exe, 0, sizeof(IMAGE_DOS_HEADER))) {
+		return nullptr;
+	}
+	const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+	if (dos->e_magic != IMAGE_DOS_SIGNATURE) {
+		return nullptr;
+	}
+	const std::uint32_t ntRva = static_cast<std::uint32_t>(dos->e_lfanew);
+	if (!exe_rva_readable(exe, ntRva, sizeof(IMAGE_NT_HEADERS32))) {
+		return nullptr;
+	}
+	const auto* nh = reinterpret_cast<const IMAGE_NT_HEADERS32*>(base + ntRva);
+	if (nh->Signature != IMAGE_NT_SIGNATURE ||
+	    nh->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC) {
+		return nullptr;
+	}
+	return nh;
+}
+
+std::vector<uintptr_t> find_string_in_range(uintptr_t start, size_t size, const char* needle, size_t needleLen) {
+	std::vector<uintptr_t> hits;
+	if (!needle || needleLen == 0 || size < needleLen) {
+		return hits;
+	}
+	if (!SafeMemory::is_access_allowed(reinterpret_cast<void*>(start), size, false)) {
+		return hits;
+	}
+
+	const uint8_t* data = reinterpret_cast<const uint8_t*>(start);
+	if (size < needleLen + 1) {
+		return hits;
+	}
+	const size_t limit = size - (needleLen + 1);
+	for (size_t i = 0; i <= limit; ++i) {
+		if (i > 0 && data[i - 1] != '\0') {
+			continue;
+		}
+		if (memcmp(data + i, needle, needleLen) != 0) {
+			continue;
+		}
+		if (data[i + needleLen] != '\0') {
+			continue;
+		}
+		hits.push_back(start + i);
+	}
+	return hits;
+}
+
+std::vector<std::uint32_t> rva_hits_from_addrs(const ExeImageInfo& exe, const std::vector<uintptr_t>& addrs) {
+	std::vector<std::uint32_t> out;
+	out.reserve(addrs.size());
+	for (uintptr_t addr : addrs) {
+		if (addr < exe.base || addr >= exe.end) {
+			continue;
+		}
+		out.push_back(static_cast<std::uint32_t>(addr - exe.base));
+	}
+	return out;
+}
+
+} // namespace
+
+bool exe_rva_readable(const ExeImageInfo& exe, std::uint32_t rva, std::size_t len) {
+	if (exe.base == 0 || len == 0) {
+		return false;
+	}
+	const uintptr_t va = exe.base + rva;
+	if (va < exe.base || va + len > exe.end) {
+		return false;
+	}
+	return is_readable(va, len);
+}
+
+std::uint32_t exe_va_to_rva(const ExeImageInfo& exe, std::uintptr_t va) {
+	if (va < exe.base) {
+		return 0;
+	}
+	return static_cast<std::uint32_t>(va - exe.base);
+}
+
+std::uintptr_t exe_rva_to_va(const ExeImageInfo& exe, std::uint32_t rva) {
+	return exe.base + rva;
+}
+
+const ExeImageSection* exe_text_section(const ExeImageInfo& exe) {
+	return find_exe_section(exe, ".text");
+}
+
+bool exe_has_highlow_reloc(const ExeImageInfo& exe, std::uint32_t rva) {
+	const auto* nh = nt_headers32(exe);
+	if (!nh) {
+		return false;
+	}
+	const auto& dir = nh->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_BASERELOC];
+	if (dir.VirtualAddress == 0 || dir.Size == 0) {
+		return false;
+	}
+
+	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
+	std::uint32_t consumed = 0;
+	while (consumed + sizeof(IMAGE_BASE_RELOCATION) <= dir.Size) {
+		const auto* block =
+			reinterpret_cast<const IMAGE_BASE_RELOCATION*>(base + dir.VirtualAddress + consumed);
+		if (block->SizeOfBlock < sizeof(IMAGE_BASE_RELOCATION)) {
+			break;
+		}
+		const std::uint32_t count =
+			(block->SizeOfBlock - sizeof(IMAGE_BASE_RELOCATION)) / sizeof(std::uint16_t);
+		const auto* entries = reinterpret_cast<const std::uint16_t*>(block + 1);
+		if (count > 0 && !exe_rva_readable(exe, dir.VirtualAddress + consumed + sizeof(IMAGE_BASE_RELOCATION),
+		                                    count * sizeof(std::uint16_t))) {
+			break;
+		}
+		for (std::uint32_t i = 0; i < count; ++i) {
+			const std::uint16_t type = static_cast<std::uint16_t>(entries[i] >> 12);
+			const std::uint16_t offset = static_cast<std::uint16_t>(entries[i] & 0x0FFF);
+			if (type == IMAGE_REL_BASED_HIGHLOW &&
+			    block->VirtualAddress + offset == rva) {
+				return true;
+			}
+		}
+		consumed += block->SizeOfBlock;
+	}
+	return false;
+}
+
+bool exe_match_seh_routine(const ExeImageInfo& exe, std::uint32_t rva) {
+	if (rva == 0 || !exe_rva_readable(exe, rva, sizeof(kSehPrefix))) {
+		return false;
+	}
+	const auto* fn = reinterpret_cast<const std::uint8_t*>(exe.base) + rva;
+	if (std::memcmp(fn, kSehPrefix, sizeof(kSehPrefix)) != 0) {
+		return false;
+	}
+	return exe_has_highlow_reloc(exe, rva + 6);
+}
+
+std::vector<std::uint32_t> exe_find_cstr_rvas(const ExeImageInfo& exe, const char* literal) {
+	std::vector<std::uint32_t> hits;
+	if (!literal || literal[0] == '\0' || exe.base == 0) {
+		return hits;
+	}
+	const size_t len = std::strlen(literal);
+
+	const ExeImageSection* rdata = find_exe_section(exe, ".rdata");
+	if (rdata) {
+		auto addrs = find_string_in_range(rdata->start, rdata->virtualSize, literal, len);
+		hits = rva_hits_from_addrs(exe, addrs);
+	}
+	if (hits.empty()) {
+		auto addrs = find_string_in_range(exe.base, exe.size, literal, len);
+		hits = rva_hits_from_addrs(exe, addrs);
+	}
+	return hits;
+}
+
+std::vector<std::uintptr_t> exe_find_cstr_addrs(const ExeImageInfo& exe, const char* literal) {
+	const std::vector<std::uint32_t> rvas = exe_find_cstr_rvas(exe, literal);
+	std::vector<std::uintptr_t> addrs;
+	addrs.reserve(rvas.size());
+	for (std::uint32_t rva : rvas) {
+		addrs.push_back(exe_rva_to_va(exe, rva));
+	}
+	return addrs;
+}
+
+std::vector<std::uint32_t> exe_text_imm32_va_refs(const ExeImageInfo& exe, std::uint32_t targetVa) {
+	std::vector<std::uint32_t> refs;
+	const ExeImageSection* text = exe_text_section(exe);
+	if (!text) {
+		return refs;
+	}
+
+	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
+	const std::uint32_t textRva = text->rva;
+	const std::uint32_t textSize = text->virtualSize;
+
+	for (std::uint32_t i = 0; i + 5 <= textSize; ++i) {
+		const std::uint32_t rva = textRva + i;
+		const std::uint8_t* p = base + rva;
+		if (p[0] == 0x68) {
+			std::uint32_t imm = 0;
+			std::memcpy(&imm, p + 1, sizeof(imm));
+			if (imm == targetVa) {
+				refs.push_back(rva);
+			}
+			continue;
+		}
+		if (i + 6 <= textSize && p[0] == 0xFF && p[1] == 0x35) {
+			std::uint32_t imm = 0;
+			std::memcpy(&imm, p + 2, sizeof(imm));
+			if (imm == targetVa) {
+				refs.push_back(rva);
+			}
+		}
+	}
+	return refs;
+}
+
+std::uint32_t exe_decode_near_call_rva(const ExeImageInfo& exe, std::uint32_t callRva) {
+	const uintptr_t target = call_target_at(exe.base + callRva);
+	if (target == 0) {
+		return 0;
+	}
+	return exe_va_to_rva(exe, target);
+}
+
+std::uint32_t exe_guess_function_start_rva(const ExeImageInfo& exe, std::uint32_t siteRva) {
+	const ExeImageSection* text = exe_text_section(exe);
+	if (!text || siteRva < text->rva) {
+		return 0;
+	}
+	const std::uint32_t minRva = (siteRva > text->rva + 0x1000) ? (siteRva - 0x1000) : text->rva;
+	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
+	std::uint32_t rva = siteRva;
+	while (true) {
+		if (exe_rva_readable(exe, rva, 16)) {
+			if (exe_match_seh_routine(exe, rva)) {
+				return rva;
+			}
+			const std::uint8_t* p = base + rva;
+			if (p[0] == 0x55 && p[1] == 0x8B && p[2] == 0xEC) {
+				return rva;
+			}
+			if (p[0] == 0x56 && p[1] == 0x8B && (p[2] == 0xF1 || p[2] == 0xF6)) {
+				return rva;
+			}
+			if (p[0] == 0x6A && p[1] == 0xFF) {
+				bool skip = false;
+				if (rva >= 3) {
+					const std::uint8_t* pre = p - 3;
+					if (pre[0] == 0x55 && pre[1] == 0x8B && pre[2] == 0xEC) {
+						skip = true;
+					}
+				}
+				if (!skip) {
+					return rva;
+				}
+			}
+		}
+		if (rva <= minRva) {
+			break;
+		}
+		--rva;
+	}
+	return 0;
+}
+
+bool exe_text_body_calls_va(const ExeImageInfo& exe, std::uint32_t funcStartRva, std::size_t maxScanBytes,
+	std::uintptr_t targetVa) {
+	const ExeImageSection* text = exe_text_section(exe);
+	if (!text || targetVa == 0) {
+		return false;
+	}
+	const std::uint32_t textEndRva = text->rva + text->virtualSize;
+	std::uint32_t endRva = funcStartRva + static_cast<std::uint32_t>(maxScanBytes);
+	if (endRva > textEndRva) {
+		endRva = textEndRva;
+	}
+	if (endRva <= funcStartRva) {
+		return false;
+	}
+	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
+	for (std::uint32_t rva = funcStartRva; rva + 5 <= endRva; ++rva) {
+		if (base[rva] != 0xE8) {
+			continue;
+		}
+		const uintptr_t callVa = exe.base + rva;
+		if (call_target_at(callVa) == targetVa) {
+			return true;
+		}
+	}
+	return false;
+}
