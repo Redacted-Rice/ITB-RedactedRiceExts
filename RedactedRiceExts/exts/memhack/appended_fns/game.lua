@@ -33,6 +33,27 @@ local function onGameClassInitialized(GameClass)
 		obj:setReputation(obj:getReputation() + amount)
 	end
 
+	GameClass.GetCores = function(self)
+		return self:GetMemhackObj():getCores()
+	end
+
+	GameClass.SetCores = function(self, cores)
+		if type(cores) ~= "number" then
+			logger.logError(SUBMODULE, "Cores must be a number, got %s", type(cores))
+			return
+		end
+		self:GetMemhackObj():setCores(cores)
+	end
+
+	GameClass.AddCores = function(self, amount)
+		if type(amount) ~= "number" then
+			logger.logError(SUBMODULE, "Amount must be a number, got %s", type(amount))
+			return
+		end
+		local obj = self:GetMemhackObj()
+		obj:setCores(obj:getCores() + amount)
+	end
+
 	-- Upper case to align with BoardPawn conventions
 	GameClass.GetGridPower = function(self)
 		local gridPower = self:GetMemhackObj():getGridPower()

@@ -14,9 +14,6 @@ constexpr std::uint32_t kExploreMapStateDisp = 0x5230;
 constexpr std::uint32_t kExploreMapFinalFlagDisp = 0x5340;
 constexpr std::uint32_t kExploreMapStateDone = 4u; // value at kExploreMapStateDisp when boss loop may stop
 
-// GameplayConsole object (GameMap + kGameConsoleDisp).
-constexpr std::uint32_t kConsoleResourcesFieldDisp = 0x2DB0;
-
 // Active profile object (from profile getter).
 constexpr std::uint32_t kProfileAchievementsFieldDisp = 0x70;
 
