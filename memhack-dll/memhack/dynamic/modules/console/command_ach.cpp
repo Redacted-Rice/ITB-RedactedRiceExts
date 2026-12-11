@@ -5,7 +5,7 @@
 #include "lua_entry.h"
 #include "../../internal/invoke/guarded_invoke.h"
 #include "../../internal/invoke/lua_args.h"
-#include "../common/game_objects.h"
+#include "../get_profile/resolve.h"
 #include "../common/anchors/ach_command_anchor.h"
 #include "../common/string_ctor.h"
 #include "../../../log.h"
@@ -104,7 +104,7 @@ int CommandAch::invoke(lua_State* L) {
 	}
 
 	void* profile = nullptr;
-	if (!dynamic::common::game_objects::active_profile(L, &profile, err)) {
+	if (!dynamic::get_profile::GetProfile::get_active_profile(&profile, err)) {
 		return dynamic::console::lua_entry::push_fail(L, "ach", err);
 	}
 

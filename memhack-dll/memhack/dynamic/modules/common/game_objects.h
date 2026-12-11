@@ -25,9 +25,6 @@ bool mission_object(lua_State* L, void** outMission, std::string& err);
 // GameplayConsole (GameMap + kGameConsoleDisp).
 bool gameplay_console(lua_State* L, void** outConsole, std::string& err);
 
-// Active save profile via bound GameProfileGetter.
-bool active_profile(lua_State* L, void** outProfile, std::string& err);
-
 } // namespace dynamic::common::game_objects
 
 #endif

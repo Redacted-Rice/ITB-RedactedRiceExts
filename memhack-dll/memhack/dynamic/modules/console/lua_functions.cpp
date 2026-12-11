@@ -6,7 +6,6 @@
 #include "command_explore.h"
 #include "command_final.h"
 #include "command_leave.h"
-#include "command_people.h"
 #include "command_unlock.h"
 #include "command_xp.h"
 #include "command_win.h"
@@ -47,10 +46,6 @@ int lua_final(lua_State* L) {
 
 int lua_leave(lua_State* L) {
 	return command_leave::CommandLeave::instance().invoke(L);
-}
-
-int lua_people(lua_State* L) {
-	return command_people::CommandPeople::instance().invoke(L);
 }
 
 int lua_unlock_all(lua_State* L) {
@@ -99,7 +94,6 @@ void add_lua_functions(lua_State* L) {
 	set_fn(L, "isBound", lua_is_bound);
 	set_fn(L, "leave", lua_leave);
 	set_fn(L, "logBindings", lua_log_bindings);
-	set_fn(L, "people", lua_people);
 	set_fn(L, "unlockAll", lua_unlock_all);
 	set_fn(L, "unlockAllAchievements", lua_unlock_all_achievements);
 	set_fn(L, "xp", lua_xp);
