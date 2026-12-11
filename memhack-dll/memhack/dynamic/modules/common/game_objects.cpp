@@ -1,42 +1,12 @@
 #include "stdafx.h"
 #include "game_objects.h"
 #include "layout.h"
-#include "game_profile_getter.h"
-#include "../../internal/invoke/invoke_error.h"
 #include "../../../memory.h"
 #include "../../../safememory.h"
 
 #include <cstring>
 
 namespace dynamic::common::game_objects {
-
-namespace {
-
-using ProfileGetterFn = void*(__cdecl*)(std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t,
-	std::uint32_t);
-
-struct MsStringByValue {
-	std::uint32_t words[6];
-};
-
-MsStringByValue empty_string() {
-	MsStringByValue s{};
-	s.words[5] = 15;
-	return s;
-}
-
-bool guarded_profile_getter(void* fn, const void* msStringWords, void** out) {
-	clear_invoke_state();
-	const auto* words = static_cast<const std::uint32_t*>(msStringWords);
-	__try {
-		*out = reinterpret_cast<ProfileGetterFn>(fn)(words[0], words[1], words[2], words[3], words[4], words[5]);
-		return true;
-	} __except (invoke_seh_filter(GetExceptionInformation())) {
-		return false;
-	}
-}
-
-} // namespace
 
 bool read_dword(const void* ptr, std::uint32_t* out) {
 	if (!SafeMemory::is_access_allowed(const_cast<void*>(ptr), sizeof(std::uint32_t), false)) {
@@ -120,38 +90,6 @@ bool gameplay_console(lua_State* L, void** outConsole, std::string& err) {
 		return false;
 	}
 	*outConsole = console;
-	return true;
-}
-
-bool active_profile(lua_State* L, void** outProfile, std::string& err) {
-	(void)L;
-	auto& profileGetter = game_profile_getter::GameProfileGetter::instance();
-	if (!profileGetter.is_bound()) {
-		err = "profile getter not_bound; refusing native call";
-		return false;
-	}
-	const std::uintptr_t profileGetterFn = profileGetter.fn();
-	if (profileGetterFn == 0) {
-		err = "profile getter unavailable";
-		return false;
-	}
-
-	const MsStringByValue empty = empty_string();
-	void* profile = nullptr;
-	if (!guarded_profile_getter(reinterpret_cast<void*>(profileGetterFn), &empty, &profile)) {
-		err = std::string("profile getter faulted inside the game (") + format_invoke_fault()
-		      + "); caught by SEH";
-		return false;
-	}
-	if (!profile || reinterpret_cast<std::uintptr_t>(profile) < 0x10000) {
-		err = "profile object unavailable (no active save?)";
-		return false;
-	}
-	if (!SafeMemory::is_access_allowed(profile, 0x40, false)) {
-		err = "profile object is not readable; refusing native call";
-		return false;
-	}
-	*outProfile = profile;
 	return true;
 }
 

@@ -5,7 +5,6 @@
 #include "command_explore.h"
 #include "command_final.h"
 #include "command_leave.h"
-#include "command_people.h"
 #include "command_unlock.h"
 #include "command_xp.h"
 #include "command_win.h"
@@ -30,7 +29,6 @@ void Console::reset() {
 	command_explore::CommandExplore::instance().reset();
 	command_final::CommandFinal::instance().reset();
 	command_leave::CommandLeave::instance().reset();
-	command_people::CommandPeople::instance().reset();
 	command_unlock::CommandUnlock::instance().reset();
 	command_xp::CommandXp::instance().reset();
 	command_win::CommandWin::instance().reset();
@@ -49,7 +47,6 @@ void Console::bind(dynamic::BindingReport& report, lua_State* L) {
 	command_explore::CommandExplore::instance().bind(report, L);
 	command_final::CommandFinal::instance().bind(report, L);
 	command_leave::CommandLeave::instance().bind(report, L);
-	command_people::CommandPeople::instance().bind(report, L);
 	command_unlock::CommandUnlock::instance().bind(report, L);
 	command_xp::CommandXp::instance().bind(report, L);
 	command_win::CommandWin::instance().bind(report, L);
@@ -66,7 +63,6 @@ void Console::bind(dynamic::BindingReport& report, lua_State* L) {
 	    && !command_explore::CommandExplore::instance().is_bound()
 	    && !command_final::CommandFinal::instance().is_bound()
 	    && !command_leave::CommandLeave::instance().is_bound()
-	    && !command_people::CommandPeople::instance().is_bound()
 	    && !command_unlock::CommandUnlock::instance().is_bound()
 	    && !command_xp::CommandXp::instance().is_bound()) {
 		return;
@@ -90,7 +86,6 @@ void Console::log_bound_sites(lua_State* L) const {
 	    << " explore=" << command_explore::CommandExplore::instance().is_bound()
 	    << " final=" << command_final::CommandFinal::instance().is_bound()
 	    << " leave=" << command_leave::CommandLeave::instance().is_bound()
-	    << " people=" << command_people::CommandPeople::instance().is_bound()
 	    << " unlock=" << command_unlock::CommandUnlock::instance().is_bound()
 	    << " xp=" << command_xp::CommandXp::instance().is_bound()
 	    << " win=" << command_win::CommandWin::instance().is_bound()
