@@ -9,6 +9,7 @@ local MemhackGameMap = memhack.structManager:define("GameMap", {
 	-- to calibrate than most scans
 	upgradeSelectedPawn = { offset = 0x56C0, type = "int", noSetter = true},
 	reputation = { offset = 0x848C, type = "int" },
+	cores = { offset = 0x8490, type = "int" },
 	unknownObj1 = { offset = 0x90C8, type = "pointer", subType = "UnknownObj1", noSetter = true },
 	gridPower = { offset = 0xC040, type = "int" },
 	boardPlayer = { offset = 0xC204, type = "pointer", subType = "BoardPlayer", noSetter = true },

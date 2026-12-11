@@ -129,7 +129,7 @@ function memhack:bindDynamic()
 	local ok, bindErr = self.dll.dynamic.bind()
 
 	-- Set the null resource cache now that its bound. It lazy inits on first need
-	Pilot._resetNullResourceCache()
+	memhack.structs.Pilot._resetNullResourceCache()
 	return ok, bindErr
 end
 
