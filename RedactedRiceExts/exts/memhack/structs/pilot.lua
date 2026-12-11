@@ -247,20 +247,24 @@ function Pilot._lookupResourcePtr(path)
 end
 
 -- Missing portrait paths resolve to nullResource.png via engine lookup.
-Pilot._nullResource = Pilot._lookupResourcePtr("nullResource.png")
+-- Lazy init after binding
+Pilot._nullResource = nil
 
-function Pilot._portraitFound(addr)
-	return addr ~= nil and addr ~= 0 and addr ~= Pilot._nullResource
+function Pilot._resetNullResourceCache()
+	Pilot._nullResource = nil
 end
 
--- Advanced pilots are stored in a different location so we need to
--- handle them specially
-function Pilot._isAdvancedPilot(pilotId)
-	local list = _G.New_PilotList
-	if type(list) ~= "table" or not pilotId then
-		return false
+function Pilot._getNullResource()
+	if Pilot._nullResource ~= nil then
+		return Pilot._nullResource
 	end
-	return list_contains(list, pilotId)
+	Pilot._nullResource = Pilot._lookupResourcePtr("nullResource.png")
+	return Pilot._nullResource
+end
+
+function Pilot._portraitFound(addr)
+	local nullResource = Pilot._getNullResource()
+	return addr ~= nil and addr ~= 0 and addr ~= nullResource
 end
 
 function Pilot._findPortraitPaths(pilotId)
@@ -269,7 +273,7 @@ function Pilot._findPortraitPaths(pilotId)
 	local portraitPath
 	if portraitField and portraitField ~= "" then
 		portraitPath = "portraits/" .. portraitField
-	elseif Pilot._isAdvancedPilot(pilotId) then
+	elseif memhack.helpers.isAdvancedPilot(pilotId) then
 		portraitPath = "advanced/portraits/pilots/" .. pilotId
 	else
 		portraitPath = "portraits/pilots/" .. pilotId

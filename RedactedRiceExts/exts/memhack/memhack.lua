@@ -112,7 +112,7 @@ function memhack:init(mockDll)
 	self._subobjects.stateTracker:wrapHooksToUpdateStateTrackers()
 	self._subobjects.skillCoreSync:init()
 
-	local ok, bindErr = memhack.dll.dynamic:bind()
+	local ok, bindErr = self:bindDynamic()
 	if ok then
 		logger.logInfo(SUBMODULE, "Dynamic bind completed")
 	elseif bindErr then
@@ -123,6 +123,14 @@ function memhack:init(mockDll)
 
 	-- Register events
 	self:addEvents()
+end
+
+function memhack:bindDynamic()
+	local ok, bindErr = self.dll.dynamic.bind()
+
+	-- Set the null resource cache now that its bound. It lazy inits on first need
+	Pilot._resetNullResourceCache()
+	return ok, bindErr
 end
 
 -- TODO: Later expose apis instead of subobjects

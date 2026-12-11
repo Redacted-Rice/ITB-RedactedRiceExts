@@ -48,13 +48,18 @@ describe("Pilot portrait lookup", function()
 		_G.Pilot_Arrogant = nil
 	end)
 
-	it("_portraitFound treats null resource as missing", function()
-		local origNull = Pilot._nullResource
-		Pilot._nullResource = 0xBEEF
-		assert.is_false(Pilot._portraitFound(0xBEEF))
+	it("_portraitFound treats null resource as missing after bind", function()
+		assert.is_false(Pilot._portraitFound(0x0E000001))
 		assert.is_false(Pilot._portraitFound(nil))
 		assert.is_true(Pilot._portraitFound(0xCAFE))
-		Pilot._nullResource = origNull
+	end)
+
+	it("_portraitFound uses overridden null resource cache when set", function()
+		Pilot._resetNullResourceCache()
+		Pilot._nullResource = 0xBEEF
+		assert.is_false(Pilot._portraitFound(0xBEEF))
+		Pilot._resetNullResourceCache()
+		assert.is_false(Pilot._portraitFound(0x0E000001))
 	end)
 
 	it("setPortraits returns false when pilot id is not in _G", function()
