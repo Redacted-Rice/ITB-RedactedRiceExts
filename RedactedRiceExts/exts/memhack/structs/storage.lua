@@ -45,24 +45,3 @@ function MemhackStorage:getAllOfType(objType)
 	end
 	return ofType
 end
-
--- 1 indexed, user visible slots only (does not touch UNUSABLE_ENTRIES).
-function MemhackStorage:removeAt(idx)
-	return self:_getVector():removeAt(idx + self.UNUSABLE_ENTRIES)
-end
-
--- 1 indexed, user visible slots only (does not touch UNUSABLE_ENTRIES).
--- Takes an array or multiple arguments.
-function MemhackStorage:removeAtIndices(...)
-	local vec = self:_getVector()
-	local indices = memhack.helpers.normalizeIndexList(...)
-	if not indices then
-		return false
-	end
-	local offset = self.UNUSABLE_ENTRIES
-	local vectorIndices = {}
-	for _, idx in ipairs(indices) do
-		table.insert(vectorIndices, idx + offset)
-	end
-	return vec:removeAtIndices(vectorIndices)
-end
