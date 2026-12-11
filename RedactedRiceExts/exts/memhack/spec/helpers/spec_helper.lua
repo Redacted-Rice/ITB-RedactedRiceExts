@@ -118,6 +118,17 @@ end
 function M.setupGlobals()
 	_G.LOG = _G.LOG or function(msg) end
 
+	if not _G.list_contains then
+		function list_contains(list, obj)
+			for _, v in ipairs(list) do
+				if obj == v then
+					return true
+				end
+			end
+			return false
+		end
+	end
+
 	-- Setup mod_loader for logger
 	_G.mod_loader = _G.mod_loader or {
 		logger = {

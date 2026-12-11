@@ -12,4 +12,12 @@ function helpers.normalizeIndexList(...)
 	return { ... }
 end
 
+function helpers.isAdvancedPilot(pilotId)
+	local list = _G.New_PilotList
+	if type(list) ~= "table" or not pilotId then
+		return false
+	end
+	return list_contains(list, pilotId)
+end
+
 return helpers
