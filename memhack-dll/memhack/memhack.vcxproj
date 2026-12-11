@@ -217,7 +217,7 @@
     <ClCompile Include="dynamic\modules\common\anchors\ach_command_anchor.cpp" />
     <ClCompile Include="dynamic\modules\common\lua_functions.cpp" />
     <ClCompile Include="dynamic\modules\common\string_ctor.cpp" />
-    <ClCompile Include="dynamic\modules\common\game_profile_getter.cpp" />
+    <ClCompile Include="dynamic\modules\get_profile\resolve.cpp" />
     <ClCompile Include="dynamic\modules\common\game_objects.cpp" />
     <ClCompile Include="dynamic\modules\squad_disabled_ends_game\patch.cpp" />
     <ClCompile Include="dynamic\modules\squad_disabled_ends_game\lua_functions.cpp" />
@@ -228,8 +228,8 @@
     <ClCompile Include="dynamic\modules\console\command_explore.cpp" />
     <ClCompile Include="dynamic\modules\console\command_final.cpp" />
     <ClCompile Include="dynamic\modules\console\command_leave.cpp" />
-    <ClCompile Include="dynamic\modules\console\command_people.cpp" />
     <ClCompile Include="dynamic\modules\console\command_unlock.cpp" />
+    <ClCompile Include="dynamic\modules\get_profile\lua_functions.cpp" />
     <ClCompile Include="dynamic\modules\console\command_xp.cpp" />
     <ClCompile Include="dynamic\modules\console\command_win.cpp" />
     <ClCompile Include="dynamic\modules\console\command_kill.cpp" />
@@ -277,7 +277,7 @@
     <ClInclude Include="dynamic\modules\common\anchors\ach_command_anchor.h" />
     <ClInclude Include="dynamic\modules\common\lua_functions.h" />
     <ClInclude Include="dynamic\modules\common\string_ctor.h" />
-    <ClInclude Include="dynamic\modules\common\game_profile_getter.h" />
+    <ClInclude Include="dynamic\modules\get_profile\resolve.h" />
     <ClInclude Include="dynamic\modules\common\game_objects.h" />
     <ClInclude Include="dynamic\modules\common\layout.h" />
     <ClInclude Include="dynamic\modules\squad_disabled_ends_game\patch.h" />
@@ -289,8 +289,8 @@
     <ClInclude Include="dynamic\modules\console\command_explore.h" />
     <ClInclude Include="dynamic\modules\console\command_final.h" />
     <ClInclude Include="dynamic\modules\console\command_leave.h" />
-    <ClInclude Include="dynamic\modules\console\command_people.h" />
     <ClInclude Include="dynamic\modules\console\command_unlock.h" />
+    <ClInclude Include="dynamic\modules\get_profile\lua_functions.h" />
     <ClInclude Include="dynamic\modules\console\command_xp.h" />
     <ClInclude Include="dynamic\modules\console\command_win.h" />
     <ClInclude Include="dynamic\modules\console\command_kill.h" />

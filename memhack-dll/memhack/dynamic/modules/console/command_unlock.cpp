@@ -5,7 +5,7 @@
 #include "../../internal/scan/branch_scan.h"
 #include "lua_entry.h"
 #include "../../internal/invoke/guarded_invoke.h"
-#include "../common/game_profile_getter.h"
+#include "../get_profile/resolve.h"
 #include "../../internal/scan/exe_scan.h"
 #include "../../../log.h"
 
@@ -29,7 +29,7 @@ bool match_profile_action(const dynamic::xref_walk::WalkContext& ctx, std::uint3
 	const std::uint32_t end = branch + 0x100u;
 
 	std::uint32_t getterRva = 0;
-	auto& profileGetter = dynamic::common::game_profile_getter::GameProfileGetter::instance();
+	auto& profileGetter = dynamic::get_profile::GetProfile::instance();
 	if (profileGetter.is_bound() && profileGetter.fn() != 0) {
 		getterRva = exe_va_to_rva(exe, profileGetter.fn());
 	}
