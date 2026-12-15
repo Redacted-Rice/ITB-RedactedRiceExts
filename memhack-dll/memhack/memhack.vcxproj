@@ -200,6 +200,7 @@
     <ClCompile Include="memhack.cpp" />
     <ClCompile Include="memory.cpp" />
     <ClCompile Include="dynamic\bind\bind.cpp" />
+    <ClCompile Include="dynamic\default_patches.cpp" />
     <ClCompile Include="dynamic\bind\binding_status.cpp" />
     <ClCompile Include="dynamic\internal\invoke\invoke_error.cpp" />
     <ClCompile Include="dynamic\internal\invoke\lua_args.cpp" />
@@ -221,6 +222,8 @@
     <ClCompile Include="dynamic\modules\common\game_objects.cpp" />
     <ClCompile Include="dynamic\modules\squad_disabled_ends_game\patch.cpp" />
     <ClCompile Include="dynamic\modules\squad_disabled_ends_game\lua_functions.cpp" />
+    <ClCompile Include="dynamic\modules\reset_turn_count_label_enabled\patch.cpp" />
+    <ClCompile Include="dynamic\modules\reset_turn_count_label_enabled\lua_functions.cpp" />
     <ClCompile Include="dynamic\modules\console\console.cpp" />
     <ClCompile Include="dynamic\modules\console\lua_functions.cpp" />
     <ClCompile Include="dynamic\modules\console\command_ach.cpp" />
@@ -260,6 +263,7 @@
   <ItemGroup>
     <ClInclude Include="memory.h" />
     <ClInclude Include="dynamic\bind\bind.h" />
+    <ClInclude Include="dynamic\default_patches.h" />
     <ClInclude Include="dynamic\bind\interfaces.h" />
     <ClInclude Include="dynamic\bind\binding_status.h" />
     <ClInclude Include="dynamic\internal\invoke\invoke_error.h" />
@@ -283,6 +287,8 @@
     <ClInclude Include="dynamic\modules\common\layout.h" />
     <ClInclude Include="dynamic\modules\squad_disabled_ends_game\patch.h" />
     <ClInclude Include="dynamic\modules\squad_disabled_ends_game\lua_functions.h" />
+    <ClInclude Include="dynamic\modules\reset_turn_count_label_enabled\patch.h" />
+    <ClInclude Include="dynamic\modules\reset_turn_count_label_enabled\lua_functions.h" />
     <ClInclude Include="dynamic\modules\console\console.h" />
     <ClInclude Include="dynamic\modules\console\lua_functions.h" />
     <ClInclude Include="dynamic\modules\console\command_ach.h" />
