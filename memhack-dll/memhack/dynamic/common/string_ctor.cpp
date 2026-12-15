@@ -2,7 +2,6 @@
 #include "string_ctor.h"
 #include "null_resource_anchor.h"
 #include "../exe_scan.h"
-#include "../../log.h"
 #include "../../process.h"
 
 #include <string>
@@ -110,17 +109,6 @@ void bind(dynamic::BindingReport& report, lua_State* /*L*/) {
 
 bool is_bound() {
 	return g_bound;
-}
-
-void log_bound_sites(lua_State* L) {
-	if (!g_bound || !L) {
-		return;
-	}
-	const std::string msg = std::string("[CommonStringCtor] bound ctor=") + std::to_string(g_ctorFn)
-		+ " init=" + std::to_string(g_initFn)
-		+ " resolver=" + std::to_string(g_resolverFn)
-		+ " imageBase=" + std::to_string(g_imageBase);
-	log(L, msg);
 }
 
 std::uintptr_t fn() {
