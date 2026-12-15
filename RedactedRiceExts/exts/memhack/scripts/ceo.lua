@@ -51,6 +51,13 @@ function ceo:_findPointerRefs(resourcePtr)
 	})
 	local summary = scanner:firstScan("exact", resourcePtr)
 	local totalCount = summary and summary.resultCount or 0
+	if summary and summary.maxResultsReached then
+		logger.logWarn(
+			SUBMODULE,
+			"_findPointerRefs: hit SCANNER_MAX_RESULTS (%d), results may be incomplete",
+			self.SCANNER_MAX_RESULTS
+		)
+	end
 	if totalCount == 0 then
 		return {}
 	end
@@ -162,10 +169,12 @@ function ceo:replacePortrait(corpKey, toImagePath)
 	if not entry then
 		return false
 	end
+	-- Store off first as write changes it
+	local fromPtr = entry.resourcePtr
 	if not self:_writePortraitSource(entry, toImagePath, toPtr) then
 		return false
 	end
-	self:_replacePortraitInstances(entry.resourcePtr, toPtr)
+	self:_replacePortraitInstances(fromPtr, toPtr)
 	return true
 end
 
