@@ -3,7 +3,6 @@
 #include "layout.h"
 #include "console.h"
 #include "utils/invoke_helpers.h"
-#include "../common/game_objects.h"
 #include "../common/anchors/ach_command_anchor.h"
 #include "../common/string_ctor.h"
 #include "../../log.h"
@@ -102,7 +101,7 @@ int CommandAch::invoke(lua_State* L) {
 	}
 
 	void* profile = nullptr;
-	if (!dynamic::common::game_objects::active_profile(L, &profile, err)) {
+	if (!utils::resolve_active_profile(L, &profile, err)) {
 		return utils::push_fail(L, "ach", err);
 	}
 

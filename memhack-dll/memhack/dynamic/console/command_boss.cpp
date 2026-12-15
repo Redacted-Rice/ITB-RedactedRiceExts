@@ -3,7 +3,6 @@
 #include "layout.h"
 #include "utils/discover_helpers.h"
 #include "utils/invoke_helpers.h"
-#include "../common/game_objects.h"
 #include "../invoke_error.h"
 
 #include <sstream>
@@ -52,7 +51,7 @@ int CommandBoss::invoke(lua_State* L) {
 
 	std::string err;
 	std::uint8_t* map = nullptr;
-	if (!dynamic::common::game_objects::explore_map(L, &map, err)) {
+	if (!utils::game_map_object(L, &map, err)) {
 		return utils::push_fail(L, "boss", err);
 	}
 
@@ -60,12 +59,12 @@ int CommandBoss::invoke(lua_State* L) {
 	std::int64_t done = 0;
 	for (lua_Integer round = 0; round < maxRounds; ++round) {
 		std::uint32_t state = 0;
-		if (!dynamic::common::game_objects::read_dword(map + kExploreMapStateDisp, &state)) {
+		if (!utils::read_dword(map + kMapStateDisp, &state)) {
 			std::ostringstream msg;
 			msg << "map state is not readable; stopping after " << done << " round(s)";
 			return utils::push_fail(L, "boss", msg.str());
 		}
-		if (state == kExploreMapStateDone) {
+		if (state == kMapStateDone) {
 			break;
 		}
 		if (!utils::guarded_thiscall_0(fn, map)) {

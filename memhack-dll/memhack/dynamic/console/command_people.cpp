@@ -3,7 +3,6 @@
 #include "utils/branch_scan.h"
 #include "utils/discover_helpers.h"
 #include "utils/invoke_helpers.h"
-#include "../common/game_objects.h"
 #include "../common/game_profile_getter.h"
 #include "../exe_scan.h"
 
@@ -110,7 +109,7 @@ int CommandPeople::invoke(lua_State* L) {
 
 	std::string err;
 	void* profile = nullptr;
-	if (!dynamic::common::game_objects::active_profile(L, &profile, err)) {
+	if (!utils::resolve_active_profile(L, &profile, err)) {
 		return utils::push_fail(L, "people", err);
 	}
 	if (!utils::guarded_thiscall_1(reinterpret_cast<void*>(fn_), profile, static_cast<std::uint32_t>(count))) {
