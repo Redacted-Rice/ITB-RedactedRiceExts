@@ -192,9 +192,13 @@ function mf_texts:_registerReactorBoxDefs()
 	InGameToolTip.registerBox("upgrade_movement_button", Point(0, 0), slotSize)
 end
 
+-- Vanilla innate rows are 122x32. Overlay inset +1 top/left; width 121 matches hover art.
+local INNATE_SLOT_HITBOX_ADJUST = { top = 1, left = 1 }
+
 function mf_texts:_registerReactorSlotTooltip(boxName, loc, slot)
 	InGameToolTip.forBox(boxName, loc, {
 		static = true,
+		hitboxAdjust = INNATE_SLOT_HITBOX_ADJUST,
 		isActive = function()
 			return self:_isInnateSlotTooltipActive(slot)
 		end,
