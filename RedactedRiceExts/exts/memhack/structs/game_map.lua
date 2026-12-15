@@ -39,9 +39,9 @@ end
 -- Tries to get the game from the dll for when the Game userdata
 -- is not reliably available (e.g. in main menu)
 function MemhackGameMap.tryGet()
-	local app = memhack.structs.App.tryGet()
+	local app, err = memhack.structs.App.tryGet()
 	if not app then
-		return nil, "App unavailable (getApp returned nil or get_app not bound)"
+		return nil, err or "App unavailable"
 	end
 	return app:getGame()
 end
