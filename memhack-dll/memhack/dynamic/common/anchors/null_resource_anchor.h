@@ -1,7 +1,7 @@
 #ifndef DYNAMIC_COMMON_NULL_RESOURCE_ANCHOR_H
 #define DYNAMIC_COMMON_NULL_RESOURCE_ANCHOR_H
 
-#include "../../interfaces.h"
+#include "../../binding_status.h"
 
 #include <cstdint>
 
@@ -17,19 +17,14 @@ struct Anchor {
 	std::uintptr_t imageBase = 0;
 };
 
-class NullResourceAnchor : public dynamic::AnchorBinding<Anchor> {
-public:
-	static NullResourceAnchor& instance();
+void reset();
 
-	void reset() override;
-	void bind(dynamic::BindingReport& report, lua_State* L = nullptr) override;
-	bool is_bound() const override;
-	void log_bound_sites(lua_State* L) const override;
-	Anchor get_anchor() override;
+void bind(dynamic::BindingReport& report, lua_State* L = nullptr);
 
-private:
-	NullResourceAnchor() = default;
-};
+bool is_bound();
+
+// Discover if needed, otherwise return the cached result.
+Anchor get_anchor();
 
 } // namespace dynamic::common::null_resource_anchor
 
