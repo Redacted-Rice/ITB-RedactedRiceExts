@@ -235,7 +235,6 @@
     <ClCompile Include="dynamic\modules\console\command_kill.cpp" />
     <ClCompile Include="dynamic\modules\console\command_instantwin.cpp" />
     <ClCompile Include="dynamic\modules\console\command_timetravel.cpp" />
-    <ClCompile Include="dynamic\modules\console\command_secret.cpp" />
     <ClCompile Include="dynamic\modules\lookup_resource_ptr\lua_functions.cpp" />
     <ClCompile Include="dynamic\modules\lookup_resource_ptr\resolve.cpp" />
     <ClCompile Include="process.cpp" />
@@ -297,7 +296,6 @@
     <ClInclude Include="dynamic\modules\console\command_kill.h" />
     <ClInclude Include="dynamic\modules\console\command_instantwin.h" />
     <ClInclude Include="dynamic\modules\console\command_timetravel.h" />
-    <ClInclude Include="dynamic\modules\console\command_secret.h" />
     <ClInclude Include="dynamic\modules\lookup_resource_ptr\resolve.h" />
     <ClInclude Include="dynamic\modules\lookup_resource_ptr\lua_functions.h" />
     <ClInclude Include="process.h" />

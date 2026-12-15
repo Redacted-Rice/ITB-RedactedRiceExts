@@ -11,7 +11,6 @@
 #include "command_kill.h"
 #include "command_instantwin.h"
 #include "command_timetravel.h"
-#include "command_secret.h"
 #include "../../../log.h"
 
 #include <sstream>
@@ -36,7 +35,6 @@ void Console::reset() {
 	command_kill::CommandKill::instance().reset();
 	command_instantwin::CommandInstantWin::instance().reset();
 	command_timetravel::CommandTimeTravel::instance().reset();
-	command_secret::CommandSecret::instance().reset();
 }
 
 void Console::bind(dynamic::BindingReport& report, lua_State* L) {
@@ -55,7 +53,6 @@ void Console::bind(dynamic::BindingReport& report, lua_State* L) {
 	command_kill::CommandKill::instance().bind(report, L);
 	command_instantwin::CommandInstantWin::instance().bind(report, L);
 	command_timetravel::CommandTimeTravel::instance().bind(report, L);
-	command_secret::CommandSecret::instance().bind(report, L);
 
 	if (!command_ach::CommandAch::instance().is_bound()
 	    && !command_win::CommandWin::instance().is_bound()
@@ -67,8 +64,7 @@ void Console::bind(dynamic::BindingReport& report, lua_State* L) {
 	    && !command_final::CommandFinal::instance().is_bound()
 	    && !command_leave::CommandLeave::instance().is_bound()
 	    && !command_unlock::CommandUnlock::instance().is_bound()
-	    && !command_xp::CommandXp::instance().is_bound()
-	    && !command_secret::CommandSecret::instance().is_bound()) {
+	    && !command_xp::CommandXp::instance().is_bound()) {
 		return;
 	}
 
@@ -95,21 +91,12 @@ void Console::log_bound_sites(lua_State* L) const {
 	    << " win=" << command_win::CommandWin::instance().is_bound()
 	    << " kill=" << command_kill::CommandKill::instance().is_bound()
 	    << " instantwin=" << command_instantwin::CommandInstantWin::instance().is_bound()
-	    << " time_travel=" << command_timetravel::CommandTimeTravel::instance().is_bound()
-	    << " secret=" << command_secret::CommandSecret::instance().is_bound();
+	    << " time_travel=" << command_timetravel::CommandTimeTravel::instance().is_bound();
 	log(L, msg.str());
-	command_ach::CommandAch::instance().log_bound_sites(L);
-	command_boss::CommandBoss::instance().log_bound_sites(L);
-	command_explore::CommandExplore::instance().log_bound_sites(L);
-	command_final::CommandFinal::instance().log_bound_sites(L);
-	command_leave::CommandLeave::instance().log_bound_sites(L);
-	command_unlock::CommandUnlock::instance().log_bound_sites(L);
-	command_xp::CommandXp::instance().log_bound_sites(L);
 	command_win::CommandWin::instance().log_bound_sites(L);
 	command_kill::CommandKill::instance().log_bound_sites(L);
 	command_instantwin::CommandInstantWin::instance().log_bound_sites(L);
 	command_timetravel::CommandTimeTravel::instance().log_bound_sites(L);
-	command_secret::CommandSecret::instance().log_bound_sites(L);
 }
 
 void log_discovered_command(lua_State* L, const char* command, const std::string& detail) {

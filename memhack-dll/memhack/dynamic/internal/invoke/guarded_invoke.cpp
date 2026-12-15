@@ -25,7 +25,6 @@ using ThiscallVoid = void(__thiscall*)(void* self);
 using ThiscallUInt1 = void(__thiscall*)(void* self, unsigned int arg);
 using ThiscallUInt3 = void(__thiscall*)(void* self, unsigned int, unsigned int, unsigned int);
 using FastcallVoid = void(__fastcall*)(void* ecx);
-using FastcallU8 = std::uint8_t(__fastcall*)(void* ecx);
 using StdcallUInt1 = void(__stdcall*)(unsigned int arg);
 
 } // namespace
@@ -65,19 +64,6 @@ bool guarded_fastcall_0(void* fn, void* self) {
 	clear_invoke_state();
 	__try {
 		reinterpret_cast<FastcallVoid>(fn)(self);
-		return true;
-	} __except (invoke_seh_filter(GetExceptionInformation())) {
-		return false;
-	}
-}
-
-bool guarded_fastcall_u8(void* fn, void* self, std::uint8_t* outRet) {
-	if (!outRet) {
-		return false;
-	}
-	clear_invoke_state();
-	__try {
-		*outRet = reinterpret_cast<FastcallU8>(fn)(self);
 		return true;
 	} __except (invoke_seh_filter(GetExceptionInformation())) {
 		return false;
