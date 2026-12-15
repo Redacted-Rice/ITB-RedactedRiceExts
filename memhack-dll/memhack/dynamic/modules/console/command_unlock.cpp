@@ -125,15 +125,15 @@ void CommandUnlock::log_bound_sites(lua_State* L) const {
 }
 
 int CommandUnlock::invoke_all(lua_State* L) {
-	if (!bound_ || unlockAllFn_ == 0) {
-		return dynamic::console::lua_entry::push_fail(L, "unlockAll", "handler not_bound; refusing native call");
+	if (!bound_) {
+		return dynamic::console::lua_entry::push_fail(L, "unlockAll", "not_bound; refusing native call");
 	}
 	return dynamic::console::lua_entry::invoke_profile_thiscall_0(L, unlockAllFn_, "unlockAll");
 }
 
 int CommandUnlock::invoke_all_achievements(lua_State* L) {
-	if (!bound_ || unlockAchFn_ == 0) {
-		return dynamic::console::lua_entry::push_fail(L, "unlockAllAchievements", "handler not_bound; refusing native call");
+	if (!bound_) {
+		return dynamic::console::lua_entry::push_fail(L, "unlockAllAchievements", "not_bound; refusing native call");
 	}
 	return dynamic::console::lua_entry::invoke_profile_thiscall_0(L, unlockAchFn_, "unlockAllAchievements");
 }
