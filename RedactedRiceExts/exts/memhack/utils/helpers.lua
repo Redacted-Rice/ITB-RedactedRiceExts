@@ -1,6 +1,33 @@
 -- Shared memhack helpers (variadic / table parsing, etc.).
 local helpers = {}
 
+-- Missing paths resolve to nullResource.png via engine lookup. Lazy init after dynamic bind.
+helpers._nullResource = nil
+
+function helpers.resetNullResourceCache()
+	helpers._nullResource = nil
+end
+
+function helpers.lookupResourcePtr(path)
+	if not path then
+		return nil
+	end
+	return memhack.dll.dynamic.lookupResourcePtr(path)
+end
+
+function helpers.getNullResource()
+	if helpers._nullResource ~= nil then
+		return helpers._nullResource
+	end
+	helpers._nullResource = helpers.lookupResourcePtr("nullResource.png")
+	return helpers._nullResource
+end
+
+function helpers.resourceFound(addr)
+	local nullResource = helpers.getNullResource()
+	return addr ~= nil and addr ~= 0 and addr ~= nullResource
+end
+
 function helpers.normalizeIndexList(...)
 	local nargs = select("#", ...)
 	if nargs < 1 then
