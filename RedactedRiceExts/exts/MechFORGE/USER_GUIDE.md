@@ -57,7 +57,7 @@ Slots (use these constants, not raw strings):
 
 * `mech_forge.VANILLA_UPGRADES.HEALTH`
 * `mech_forge.VANILLA_UPGRADES.MOVE`
-
+ 
 Registration: `registerMechUpgrade(slot, options)`.
 
 * `slot` is `mech_forge.VANILLA_UPGRADES.HEALTH` or `.MOVE`.
@@ -65,8 +65,10 @@ Registration: `registerMechUpgrade(slot, options)`.
 
 | Field | Description |
 | --- | --- |
-| `mechType` | **Required.** Pawn type string from your mech definition (`pawn:GetType()`). |
+| `mechType` | Pawn type string from your mech definition (`pawn:GetType()`). This or `pilotId` is required. |
+| `pilotId` | Pilot id string. Required unless `mechType` is set. This or `mechType` is required. |
 | `name` | Required for custom upgrades (non-empty string, text id, or `function(pawn)`). Optional when `removeUpgrade` is true. |
+| `priority` | Optional number. Used when multiple configs apply to a slot. Lower values win. Ties prefer pilot. Defaults to `mech_forge.DEFAULT_MECH_UPGRADE_PRIORITY` (100) for `mechType` and `mech_forge.DEFAULT_PILOT_UPGRADE_PRIORITY` (50) for `pilotId`. |
 | `tooltip` | Optional. Same types as `name`. Hangar hover tooltip text when set. Otherwise no tooltip will be shown. |
 | `numCores` | Optional. Integer greater than 1 for multi-reactor layouts. Single core upgrades can omit this field. |
 | `removeUpgrade` | Optional. Defaults to `false`. When `true`, clears the innate reactor row (zero core sockets). Cannot be combined with `numCores` or `onPowered` / `onUnpowered` / `onCoreChanged` (warnings if callbacks are passed). Tooltip and `name` still apply. Vanilla stat compensation is not applied. |

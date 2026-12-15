@@ -27,6 +27,11 @@ mech_forge.VANILLA_UPGRADES = {
 	MOVE = "move",
 }
 
+-- Registration priority when both mech type and pilot upgrades match the same pawn/slot.
+-- Lower values win
+mech_forge.DEFAULT_PILOT_UPGRADE_PRIORITY = 50
+mech_forge.DEFAULT_MECH_UPGRADE_PRIORITY = 100
+
 mech_forge.VANILLA_BONUSES = {
 	HEALTH = 2,
 	MOVE = 1,

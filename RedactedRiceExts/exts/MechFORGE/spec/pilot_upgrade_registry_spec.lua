@@ -16,6 +16,7 @@ describe("MechFORGE pilot upgrades via registerMechUpgrade", function()
 		local config = forge:getCustomPilotUpgradeConfig("Pilot_Luke", V.HEALTH)
 		assert.are.equal("Force Reactor", config.name)
 		assert.are.equal(1, config.coreSlots)
+		assert.are.equal(forge.DEFAULT_PILOT_UPGRADE_PRIORITY, config.priority)
 	end)
 
 	it("rejects both mechType and pilotId", function()
@@ -26,7 +27,7 @@ describe("MechFORGE pilot upgrades via registerMechUpgrade", function()
 		}))
 	end)
 
-	it("prefers pilot config over mech type on the same pawn", function()
+	it("prefers lower priority config when mech and pilot both match", function()
 		forge:registerMechUpgrade(V.HEALTH, {
 			mechType = "GenericMech",
 			name = "Mech Reactor",
@@ -43,6 +44,26 @@ describe("MechFORGE pilot upgrades via registerMechUpgrade", function()
 
 		local config = forge:getUpgradeConfigForPawn(pawn, V.HEALTH)
 		assert.are.equal("Pilot Reactor", config.name)
+	end)
+
+	it("lets mech config win when priority is lower than pilot default", function()
+		forge:registerMechUpgrade(V.HEALTH, {
+			mechType = "GenericMech",
+			name = "Mech Reactor",
+			priority = 25,
+		})
+		forge:registerMechUpgrade(V.HEALTH, {
+			pilotId = "Pilot_Luke",
+			name = "Pilot Reactor",
+		})
+
+		local pawn = helper.createMockPawn({
+			mechType = "GenericMech",
+			pilotId = "Pilot_Luke",
+		})
+
+		assert.are.equal("Mech Reactor",
+			forge:getUpgradeConfigForPawn(pawn, V.HEALTH).name)
 	end)
 
 	it("falls back to mech type when the pilot has no override", function()

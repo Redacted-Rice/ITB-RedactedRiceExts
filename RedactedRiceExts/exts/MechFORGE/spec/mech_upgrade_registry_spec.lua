@@ -140,4 +140,18 @@ describe("MechFORGE registry", function()
 		forge:registerMechUpgrade(V.MOVE, { mechType = "DefaultCores", name = "Move" })
 		assert.are.equal(1, forge:getCustomMechUpgradeConfig("DefaultCores", V.MOVE).coreSlots)
 	end)
+
+	it("defaults mech upgrade priority to DEFAULT_MECH_UPGRADE_PRIORITY", function()
+		forge:registerMechUpgrade(V.HEALTH, { mechType = "PriMech", name = "X" })
+		local config = forge:getCustomMechUpgradeConfig("PriMech", V.HEALTH)
+		assert.are.equal(forge.DEFAULT_MECH_UPGRADE_PRIORITY, config.priority)
+	end)
+
+	it("rejects non-numeric options.priority", function()
+		assert.is_false(forge:registerMechUpgrade(V.HEALTH, {
+			mechType = "BadPri",
+			name = "X",
+			priority = "high",
+		}))
+	end)
 end)

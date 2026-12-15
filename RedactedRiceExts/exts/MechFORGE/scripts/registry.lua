@@ -84,6 +84,39 @@ function mf_registry:_warnRemoveUpgradeIgnoredOptions(ownerId, slot, options)
 	end
 end
 
+function mf_registry:_validatePriority(priority, ownerId, slot)
+	if priority == nil then
+		return true
+	end
+	if type(priority) ~= "number" then
+		logger.logError(SUBMODULE,
+			"registerMechUpgrade: options.priority must be a number for %s %s",
+			ownerId, slot)
+		return false
+	end
+	return true
+end
+
+function mf_registry:_resolveUpgradeConfigForPawn(mechConfig, pilotConfig)
+	if mechConfig and pilotConfig then
+		local mechPriority = mechConfig.priority
+		local pilotPriority = pilotConfig.priority
+		-- Lower priority value wins
+		if mechPriority < pilotPriority then
+			return mechConfig
+		end
+		if pilotPriority < mechPriority then
+			return pilotConfig
+		end
+		-- Equal priority - prefer pilot
+		return pilotConfig
+	end
+	if mechConfig then
+		return mechConfig
+	end
+	return pilotConfig
+end
+
 function mf_registry:_validateTooltip(tooltip, ownerId, slot)
 	if tooltip == nil then
 		return true
@@ -104,7 +137,7 @@ function mf_registry:_validateTooltip(tooltip, ownerId, slot)
 	return true
 end
 
-function mf_registry:_registerUpgrade(slot, options, ownerField, storeByOwnerId)
+function mf_registry:_registerUpgrade(slot, options, ownerField, storeByOwnerId, defaultPriority)
 	if not utils.isValidUpgradeSlot(slot) then
 		logger.logError(SUBMODULE,
 			"registerMechUpgrade: slot must be mech_forge.VANILLA_UPGRADES.HEALTH or .MOVE, got %s",
@@ -127,6 +160,14 @@ function mf_registry:_registerUpgrade(slot, options, ownerField, storeByOwnerId)
 	local onCoreChanged = options.onCoreChanged
 	local removeUpgrade = options.removeUpgrade == true
 	local numCores = options.numCores
+	local priority = options.priority
+
+	if not self:_validatePriority(priority, ownerId, slot) then
+		return false
+	end
+	if priority == nil then
+		priority = defaultPriority
+	end
 
 	if removeUpgrade then
 		if not self:_validateName(name, true, ownerId, slot) then
@@ -174,6 +215,7 @@ function mf_registry:_registerUpgrade(slot, options, ownerField, storeByOwnerId)
 		name = name,
 		tooltip = tooltip,
 		coreSlots = numCores,
+		priority = priority,
 		removeUpgrade = removeUpgrade,
 		compensateVanillaBonus = options.compensateVanillaBonus,
 		onPowered = onPowered,
@@ -211,9 +253,11 @@ function mf_registry:registerMechUpgrade(slot, options)
 	end
 
 	if hasPilotId then
-		return self:_registerUpgrade(slot, options, "pilotId", self._byPilotId)
+		return self:_registerUpgrade(slot, options, "pilotId", self._byPilotId,
+			mech_forge.DEFAULT_PILOT_UPGRADE_PRIORITY)
 	end
-	return self:_registerUpgrade(slot, options, "mechType", self._byMechType)
+	return self:_registerUpgrade(slot, options, "mechType", self._byMechType,
+		mech_forge.DEFAULT_MECH_UPGRADE_PRIORITY)
 end
 
 function mf_registry:getUpgradeConfigForPawn(pawn, slot)
@@ -224,16 +268,20 @@ function mf_registry:getUpgradeConfigForPawn(pawn, slot)
 	local mechType = utils.getMechType(pawn)
 	local pilotId = utils.getPilotId(pawn)
 
+	local mechConfig = nil
+	if mechType and mechType ~= "" then
+		mechConfig = self:getCustomMechUpgradeConfig(mechType, slot)
+	end
+
+	local pilotConfig = nil
 	if pilotId and pilotId ~= "" then
 		local pilotEntry = self._byPilotId[pilotId]
-		if pilotEntry and pilotEntry[slot] then
-			return pilotEntry[slot]
+		if pilotEntry then
+			pilotConfig = pilotEntry[slot]
 		end
 	end
-	if mechType and mechType ~= "" then
-		return self:getCustomMechUpgradeConfig(mechType, slot)
-	end
-	return nil
+
+	return self:_resolveUpgradeConfigForPawn(mechConfig, pilotConfig)
 end
 
 -- Returns only the custom upgrade configs or nil if no custom upgrades are registered
