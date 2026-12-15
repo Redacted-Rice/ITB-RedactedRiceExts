@@ -89,8 +89,8 @@ function memhack:init(mockDll)
 	require(path.."structs/game_strategy_map")
 	require(path.."structs/gameplay_console")
 	require(path.."structs/profile")
-	require(path.."structs/board")
 	require(path.."structs/game_map")
+	require(path.."structs/board")
 
 	-- Load added functions to existing game classes
 	require(path.."appended_fns/board")
