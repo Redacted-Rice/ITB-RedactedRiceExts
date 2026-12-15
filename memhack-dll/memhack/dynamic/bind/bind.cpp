@@ -8,6 +8,7 @@
 #include "../modules/lookup_resource_ptr/resolve.h"
 #include "../modules/console/console.h"
 #include "../modules/squad_disabled_ends_game/patch.h"
+#include "../modules/reset_turn_count_label_enabled/patch.h"
 
 namespace dynamic {
 
@@ -26,6 +27,7 @@ BindingReport bind(lua_State* L) {
 		&get_profile::GetProfile::instance(),
 		&lookup_resource_ptr::LookupResourcePtr::instance(),
 		&squad_disabled_ends_game::SquadDisabledEndsGame::instance(),
+		&reset_turn_count_label_enabled::ResetTurnCountLabelEnabled::instance(),
 		&console::Console::instance(),
 	};
 
