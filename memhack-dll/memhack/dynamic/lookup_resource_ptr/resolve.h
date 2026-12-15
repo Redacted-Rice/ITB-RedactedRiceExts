@@ -4,6 +4,7 @@
 #include "../binding_status.h"
 
 #include <cstdint>
+#include <string>
 
 struct lua_State;
 

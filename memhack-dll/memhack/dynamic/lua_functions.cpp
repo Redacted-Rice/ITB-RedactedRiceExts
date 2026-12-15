@@ -3,7 +3,6 @@
 #include "bind.h"
 #include "common/lua_functions.h"
 #include "lookup_resource_ptr/lua_functions.h"
-#include "console/lua_functions.h"
 #include <string>
 
 namespace {
@@ -28,6 +27,4 @@ void add_dynamic_functions(lua_State* L) {
 	dynamic::common::add_lua_functions(L);
 
 	lookup_resource_ptr::add_lua_functions(L);
-
-	dynamic::console::add_lua_functions(L);
 }
