@@ -55,6 +55,11 @@ describe("DeployZoneTracker", function()
 			[2] = nil,
 		}
 
+		local deployPoints = {
+			listMatches = function(_, points)
+				return zonesMatch(liveZone, points or {})
+			end,
+		}
 		_G.Board = {
 			GetPawn = function(_, pawnId)
 				return {
@@ -65,12 +70,6 @@ describe("DeployZoneTracker", function()
 			end,
 			IsValid = function(_, space)
 				return space ~= nil
-			end,
-		}
-
-		local deployPoints = {
-			listMatches = function(_, points)
-				return zonesMatch(liveZone, points or {})
 			end,
 		}
 		_G.Game = {
