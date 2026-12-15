@@ -3,7 +3,6 @@
 #include "../../internal/invoke/guarded_invoke.h"
 #include "../../internal/invoke/invoke_error.h"
 #include "../common/game_objects.h"
-#include "../get_profile/resolve.h"
 
 #include <string>
 
@@ -35,7 +34,7 @@ int invoke_profile_thiscall_0(lua_State* L, const std::uintptr_t actionFn, const
 	}
 	std::string err;
 	void* profile = nullptr;
-	if (!dynamic::get_profile::GetProfile::get_active_profile(&profile, err)) {
+	if (!dynamic::common::game_objects::active_profile(L, &profile, err)) {
 		return push_fail(L, entry, err);
 	}
 	if (!dynamic::guarded_thiscall_0(reinterpret_cast<void*>(actionFn), profile)) {
