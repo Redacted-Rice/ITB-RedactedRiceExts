@@ -3,6 +3,7 @@
 local MemhackGameMap = memhack.structManager:define("GameMap", {
 	-- Console commands / map dispatcher layout
 	strategyMap = { offset = 0x4, type = "struct", subType = "GameStrategyMap" },
+	mainMenu = { offset = 0x2C, type = "struct", subType = "MainMenu", noSetter = true },
 	gameplayConsole = { offset = 0x5624, type = "struct", subType = "GameplayConsole" },
 	researchControl = { offset = 0x5674, type = "struct", subType = "ResearchControl", --[[structs don't define setters]] },
 	-- This could be a memedit scan but instead did here as its more annoying
@@ -34,3 +35,15 @@ function MemhackGameMap:toVanilla()
 
 	return nil
 end
+
+-- Tries to get the game from the dll for when the Game userdata
+-- is not reliably available (e.g. in main menu)
+function MemhackGameMap.tryGet()
+	local app = memhack.structs.App.tryGet()
+	if not app then
+		return nil, "App unavailable (getApp returned nil or get_app not bound)"
+	end
+	return app:getGame()
+end
+
+return MemhackGameMap

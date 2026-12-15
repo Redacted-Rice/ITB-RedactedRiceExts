@@ -8,6 +8,7 @@
 #include "modules/squad_disabled_ends_game/lua_functions.h"
 #include "modules/reset_turn_count_label_enabled/lua_functions.h"
 #include "modules/get_profile/lua_functions.h"
+#include "modules/get_app/lua_functions.h"
 #include "modules/console/lua_functions.h"
 #include "../lua_helpers.h"
 #include <string>
@@ -41,6 +42,7 @@ void add_dynamic_functions(lua_State* L) {
 
 	dynamic::common::add_lua_functions(L);
 	dynamic::get_profile::add_lua_functions(L);
+	dynamic::get_app::add_lua_functions(L);
 	dynamic::lookup_resource_ptr::add_lua_functions(L);
 	dynamic::squad_disabled_ends_game::add_lua_functions(L);
 	dynamic::reset_turn_count_label_enabled::add_lua_functions(L);

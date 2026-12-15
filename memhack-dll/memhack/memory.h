@@ -17,6 +17,7 @@ const int MAX_NULL_TERM_STRING_LENGTH = 2048;
 const int MAX_BYTE_ARRAY_LENGTH = 65536;
 
 int get_userdata_addr(lua_State* L);
+int set_userdata_addr(lua_State* L);
 
 // ITB userdata -> engine object address
 std::uintptr_t userdata_addr_at(lua_State* L, int index);
