@@ -100,8 +100,9 @@ function memhack:init(mockDll)
 	self._subobjects.skillCoreSync = require(path.."scripts/skill_core_sync")
 	self._subobjects.upgradeMenuTracker = require(path.."scripts/upgrade_menu_tracker")
 	self._subobjects.deployZoneTracker = require(path.."scripts/deploy_zone_tracker")
-
-	self:exposeAPI()
+	self.stateTracker = self._subobjects.stateTracker
+	self.skillCoreSync = self._subobjects.skillCoreSync
+	self.deployZoneTracker = self._subobjects.deployZoneTracker
 
 	stateTracker = self._subobjects.stateTracker
 	upgradeMenuTracker = self._subobjects.upgradeMenuTracker
@@ -110,27 +111,8 @@ function memhack:init(mockDll)
 	self._subobjects.stateTracker:wrapHooksToUpdateStateTrackers()
 	self._subobjects.skillCoreSync:init()
 
-	self:bindDll()
-
 	-- Register events
 	self:addEvents()
-end
-
-function memhack:bindDll()
-	local ok, err = self.dll.lookup.bindLookupResourcePtr()
-	if ok then
-		logger.logInfo(SUBMODULE, "Resource lookup bound")
-	else
-		logger.logWarn(SUBMODULE, "Resource lookup bind at init failed: %s", tostring(err))
-	end
-end
-
--- TODO: Later expose apis instead of subobjects
-function memhack:exposeAPI()
-	self.hooks = self._subobjects.hooks
-	self.stateTracker = self._subobjects.stateTracker
-	self.skillCoreSync = self._subobjects.skillCoreSync
-	self.deployZoneTracker = self._subobjects.deployZoneTracker
 end
 
 function memhack:load()
