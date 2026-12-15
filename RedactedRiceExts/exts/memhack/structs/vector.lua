@@ -1,5 +1,8 @@
--- std C++ vector layout (head / next / capacity) plus element-stride helpers.
--- Subtypes (e.g. IntVector) set ELEMENT_SIZE and implement _readElement / _writeElement.
+-- A std C++ vector
+-- not really sure how writing would work but I don't need it for
+-- now so just make it read only. I imagine up to capacity it would
+-- work fine but not sure how to reallocate or if it would do it
+-- automatically or not
 local MemhackVector = memhack.structManager:define("Vector", {
 	-- These point to pointer of a type. They are type "pointer" themselves
 	-- which is currently not allowed
@@ -8,15 +11,22 @@ local MemhackVector = memhack.structManager:define("Vector", {
 	-- No type on capacity
 	capacity = { offset = 0x8, type = "pointer", hideSetter = true },
 })
+-- TODO: have a way to create templated type?
 
+MemhackVector.PTR_SIZE = 4
+MemhackVector.INT_SIZE = 4
+-- Data allocated by memhack for growing vectors
 MemhackVector._allocByteArray = {}
 
-function MemhackVector:_elementStride()
-	local stride = self.ELEMENT_SIZE
-	if type(stride) ~= "number" or stride < 1 then
-		error("Vector ELEMENT_SIZE not set; use a derived type (e.g. IntVector)")
+function MemhackVector:_normalizeIndexList(...)
+	local nargs = select("#", ...)
+	if nargs < 1 then
+		return nil
 	end
-	return stride
+	if nargs == 1 and type(select(1, ...)) == "table" then
+		return select(1, ...)
+	end
+	return { ... }
 end
 
 function MemhackVector:getSize()
@@ -28,34 +38,24 @@ function MemhackVector:getSize()
 	if nextPtr < head then
 		return 0
 	end
-	local stride = self:_elementStride()
-	return (nextPtr - head) / stride
-end
-
-function MemhackVector:getCapacity()
-	local head = self:getHeadPtr()
-	if head == 0 then
-		return 0
-	end
-	local capPtr = self:getCapacityPtr()
-	if capPtr < head then
-		return 0
-	end
-	return (capPtr - head) / self:_elementStride()
+	return (nextPtr - head) / self.PTR_SIZE
 end
 
 -- 1 indexed
-function MemhackVector:getAt(idx)
+function MemhackVector:getPtrAt(idx)
+	local head = self:getHeadPtr()
+	if head == 0 then
+		return nil
+	end
 	local size = self:getSize()
 	if type(idx) ~= "number" or idx < 1 or idx > size then
 		return nil
 	end
-	local stride = self:_elementStride()
-	return self:_readElement((idx - 1) * stride)
+	return memhack.dll.memory.readPointer(head + (idx - 1) * self.PTR_SIZE)
 end
 
 -- 1 indexed
-function MemhackVector:getRange(startIdx, endIdx)
+function MemhackVector:getPtrsRange(startIdx, endIdx)
 	local size = self:getSize()
 	if size < 1 then
 		return {}
@@ -66,55 +66,89 @@ function MemhackVector:getRange(startIdx, endIdx)
 	if startIdx < 1 or endIdx > size or startIdx > endIdx then
 		return {}
 	end
-	local values = {}
+	local ptrs = {}
 	for idx = startIdx, endIdx do
-		table.insert(values, self:getAt(idx))
+		table.insert(ptrs, self:getPtrAt(idx))
 	end
-	return values
+	return ptrs
 end
 
-function MemhackVector:getAll()
-	return self:getRange(1, self:getSize())
+function MemhackVector:getPtrsAll()
+	return self:getPtrsRange(1, self:getSize())
 end
 
-function MemhackVector:_uncheckedGetAt(idx)
-	local stride = self:_elementStride()
-	return self:_readElement((idx - 1) * stride)
+-- Int-element helpers (e.g. pilot innate skill power list). Size uses the same
+-- 4-byte stride as PTR_SIZE on this build.
+function MemhackVector:getIntSize()
+	local head = self:getHeadPtr()
+	if head == 0 then
+		return 0
+	end
+	local nextPtr = self:getNextPtr()
+	if nextPtr < head then
+		return 0
+	end
+	return (nextPtr - head) / self.INT_SIZE
+end
+
+-- Int-element capacity of the vector
+function MemhackVector:getIntCapacity()
+	local head = self:getHeadPtr()
+	if head == 0 then
+		return 0
+	end
+	local capPtr = self:getCapacityPtr()
+	if capPtr < head then
+		return 0
+	end
+	return (capPtr - head) / self.INT_SIZE
+end
+
+-- 1 indexed
+function MemhackVector:getIntAt(idx)
+	local size = self:getIntSize()
+	if type(idx) ~= "number" or idx < 1 or idx > size then
+		return nil
+	end
+	return memhack.dll.memory.readInt(self:getHeadPtr() + (idx - 1) * self.INT_SIZE)
+end
+
+function MemhackVector:_uncheckedGetIntAt(idx)
+	return memhack.dll.memory.readInt(self:getHeadPtr() + (idx - 1) * self.INT_SIZE)
 end
 
 -- 1 indexed. Does not grow the vector.
-function MemhackVector:setAt(idx, value)
-	local size = self:getSize()
+function MemhackVector:setIntAt(idx, value)
+	local size = self:getIntSize()
 	if type(idx) ~= "number" or idx < 1 or idx > size then
 		return false
 	end
-	local stride = self:_elementStride()
-	self:_writeElement((idx - 1) * stride, value)
+	memhack.dll.memory.writeInt(self:getHeadPtr() + (idx - 1) * self.INT_SIZE, value)
 	return true
 end
 
 -- 1 indexed. Shifts later elements down and shrinks logical size (not capacity)
-function MemhackVector:removeAt(idx)
+function MemhackVector:removeIntAt(idx)
 	local head = self:getHeadPtr()
 	if head == 0 then
 		return false
 	end
-	local size = self:getSize()
+	local size = self:getIntSize()
 	if type(idx) ~= "number" or idx < 1 or idx > size then
 		return false
 	end
-	local stride = self:_elementStride()
 	for i = idx, size - 1 do
-		local value = self:_readElement(i * stride)
-		self:_writeElement((i - 1) * stride, value)
+		local value = memhack.dll.memory.readInt(head + i * self.INT_SIZE)
+		memhack.dll.memory.writeInt(head + (i - 1) * self.INT_SIZE, value)
 	end
-	self:_setNextPtr(head + (size - 1) * stride)
+	self:_setNextPtr(head + (size - 1) * self.INT_SIZE)
 	return true
 end
 
--- 1 indexed. Array table and/or multiple index arguments. Duplicates ignored.
-function MemhackVector:removeAtIndices(...)
-	local indices = memhack.helpers.normalizeIndexList(...)
+-- 1 indexed. Shifts later elements down and shrinks logical size (not capacity)
+-- takes an array or multiple arguments. Duplicates ignored.
+function MemhackVector:removeIntAtIndices(...)
+	local indices = self:_normalizeIndexList(...)
 	if not indices then
 		return false
 	end
@@ -122,15 +156,14 @@ function MemhackVector:removeAtIndices(...)
 		return true
 	end
 	if #indices == 1 then
-		return self:removeAt(indices[1])
+		return self:removeIntAt(indices[1])
 	end
 
 	local head = self:getHeadPtr()
 	if head == 0 then
 		return false
 	end
-	local size = self:getSize()
-	local stride = self:_elementStride()
+	local size = self:getIntSize()
 	local toRemove = {}
 	for _, idx in ipairs(indices) do
 		if type(idx) ~= "number" or idx < 1 or idx > size then
@@ -144,45 +177,46 @@ function MemhackVector:removeAtIndices(...)
 		if not toRemove[i] then
 			keepCount = keepCount + 1
 			if keepCount ~= i then
-				local value = self:_readElement((i - 1) * stride)
-				self:_writeElement((keepCount - 1) * stride, value)
+				local value = memhack.dll.memory.readInt(head + (i - 1) * self.INT_SIZE)
+				memhack.dll.memory.writeInt(head + (keepCount - 1) * self.INT_SIZE, value)
 			end
 		end
 	end
-	self:_setNextPtr(head + keepCount * stride)
+	self:_setNextPtr(head + keepCount * self.INT_SIZE)
 	return true
 end
 
-function MemhackVector:listMatches(values)
+-- Compare live vector ints to a lua table without building a full int list.
+function MemhackVector:intListMatches(values)
 	if type(values) ~= "table" then
-		return self:getSize() == 0
+		return self:getIntSize() == 0
 	end
-	local size = self:getSize()
+	local size = self:getIntSize()
 	if #values ~= size then
 		return false
 	end
 	for i = 1, size do
-		if self:_uncheckedGetAt(i) ~= values[i] then
+		if self:_uncheckedGetIntAt(i) ~= values[i] then
 			return false
 		end
 	end
 	return true
 end
 
-function MemhackVector:getList()
+function MemhackVector:getIntList()
 	local values = {}
-	for i = 1, self:getSize() do
-		values[i] = self:_uncheckedGetAt(i)
+	for i = 1, self:getIntSize() do
+		values[i] = self:_uncheckedGetIntAt(i)
 	end
 	return values
 end
 
 -- Requires #values to match current vector size. Does not grow or shrink.
-function MemhackVector:setList(values)
+function MemhackVector:setIntList(values)
 	if type(values) ~= "table" then
 		return false
 	end
-	local size = self:getSize()
+	local size = self:getIntSize()
 	if #values ~= size then
 		return false
 	end
@@ -190,7 +224,7 @@ function MemhackVector:setList(values)
 		return true
 	end
 	for i, value in ipairs(values) do
-		if not self:setAt(i, value) then
+		if not self:setIntAt(i, value) then
 			return false
 		end
 	end
@@ -198,7 +232,7 @@ function MemhackVector:setList(values)
 end
 
 -- Determine capacity for the vector based on size to have some extra space
-function MemhackVector:_capacityForSize(size)
+function MemhackVector:_intCapacityForSize(size)
 	-- Use a simple power of 2 capacity. This is fairly common approach
 	local cap = 1
 	while cap < size do
@@ -209,20 +243,19 @@ end
 
 -- Initializes vector data for the new allocated memory
 function MemhackVector:_setNewAllocData(head, size, capacity)
-	local stride = self:_elementStride()
 	self:_setHeadPtr(head)
-	self:_setNextPtr(head + size * stride)
-	self:_setCapacityPtr(head + capacity * stride)
+	self:_setNextPtr(head + size * self.INT_SIZE)
+	self:_setCapacityPtr(head + capacity * self.INT_SIZE)
 end
 
-function MemhackVector:_writeListAndSetNextPtr(values)
+-- Writes the int list to the vector and sets the next pointer based on the size
+function MemhackVector:_writeIntListAndSetNextPtr(values)
 	local head = self:getHeadPtr()
-	local stride = self:_elementStride()
 	local size = #values
 	for i = 1, size do
-		self:_writeElement((i - 1) * stride, values[i])
+		memhack.dll.memory.writeInt(head + (i - 1) * self.INT_SIZE, values[i])
 	end
-	self:_setNextPtr(head + size * stride)
+	self:_setNextPtr(head + size * self.INT_SIZE)
 	return true
 end
 
@@ -235,14 +268,13 @@ function MemhackVector:_freeMemhackHead(head)
 end
 
 -- Grow or shrink logical size. #values is the new logical size.
-function MemhackVector:setListResizingIfNeeded(values)
+function MemhackVector:setIntListResizingIfNeeded(values)
 	if type(values) ~= "table" then
 		return false
 	end
 	local newSize = #values
 	local head = self:getHeadPtr()
-	local capacity = self:getCapacity()
-	local stride = self:_elementStride()
+	local capacity = self:getIntCapacity()
 
 	-- Allow a non-allocated vector if newSize is 0
 	-- Otherwise it will fall through and get set to 0 below
@@ -252,19 +284,19 @@ function MemhackVector:setListResizingIfNeeded(values)
 
 	-- As long as the size fits capacity, just write the values and update the next ptr
 	if head and newSize <= capacity then
-		return self:_writeListAndSetNextPtr(values)
+		return self:_writeIntListAndSetNextPtr(values)
 	end
 
 	-- Need a new allocation
 	local oldHead = self:getHeadPtr()
-	local newCapacity = self:_capacityForSize(newSize)
-	local newHead = memhack.dll.memory.allocByteArray(newCapacity * stride)
+	local newCapacity = self:_intCapacityForSize(newSize)
+	local newHead = memhack.dll.memory.allocByteArray(newCapacity * self.INT_SIZE)
 	if not newHead or newHead == 0 then
 		return false
 	end
 	self:_setNewAllocData(newHead, newSize, newCapacity)
 	MemhackVector._allocByteArray[newHead] = true
-	if not self:_writeListAndSetNextPtr(values) then
+	if not self:_writeIntListAndSetNextPtr(values) then
 		return false
 	end
 	self:_freeMemhackHead(oldHead)
