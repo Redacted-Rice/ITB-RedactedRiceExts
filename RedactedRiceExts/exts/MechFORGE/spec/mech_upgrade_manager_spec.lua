@@ -171,6 +171,52 @@ describe("MechFORGE upgrade manager", function()
 			assert.are.equal(1, poweredCount)
 			assert.are.equal(3, pawn:GetMaxBaseHealth())
 		end)
+
+		it("runs onCoreChanged once when the active config is unchanged", function()
+			local changedCount = 0
+			forge:registerMechUpgrade(V.HEALTH, {
+				mechType = "CoreChangedMech",
+				name = "Core upgrade",
+				onCoreChanged = function()
+					changedCount = changedCount + 1
+				end,
+			})
+
+			local pawn = helper.createMockPawn({ mechType = "CoreChangedMech" })
+			local config = registry:getUpgradeConfigForPawn(pawn, V.HEALTH)
+			forge.hooks.fireMechUpgradeCoreChangedHooks(
+					V.HEALTH, pawn, 0, config, config,
+					{ memhack.CORE_TYPE_NONE }, { memhack.CORE_TYPE_NORMAL })
+
+			assert.are.equal(1, changedCount)
+		end)
+
+		it("runs onCoreChanged on both configs when the active config changes", function()
+			local seen = {}
+			forge:registerMechUpgrade(V.HEALTH, {
+				mechType = "DualCoreMech",
+				name = "Mech upgrade",
+				onCoreChanged = function(config)
+					seen[config.name] = (seen[config.name] or 0) + 1
+				end,
+			})
+			forge:registerMechUpgrade(V.HEALTH, {
+				pilotId = "Pilot_Dual",
+				name = "Pilot upgrade",
+				onCoreChanged = function(config)
+					seen[config.name] = (seen[config.name] or 0) + 1
+				end,
+			})
+
+			local mechConfig = registry:getCustomMechUpgradeConfig("DualCoreMech", V.HEALTH)
+			local pilotConfig = registry:getCustomPilotUpgradeConfig("Pilot_Dual", V.HEALTH)
+			forge.hooks.fireMechUpgradeCoreChangedHooks(
+					V.HEALTH, {}, 0, mechConfig, pilotConfig,
+					{ memhack.CORE_TYPE_NORMAL }, { memhack.CORE_TYPE_NORMAL })
+
+			assert.are.equal(1, seen["Mech upgrade"])
+			assert.are.equal(1, seen["Pilot upgrade"])
+		end)
 	end)
 
 	describe("reconcile core layouts", function()
