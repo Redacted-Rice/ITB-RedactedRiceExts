@@ -64,9 +64,9 @@ describe("MechFORGE utils", function()
 			})
 
 			assert.are.same({ memhack.CORE_TYPE_NORMAL },
-					utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getList())
+					utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getIntList())
 			assert.are.same({ memhack.CORE_TYPE_NONE },
-					utils.getMechUpgradeMemhackCores(pawn, V.MOVE):getList())
+					utils.getMechUpgradeMemhackCores(pawn, V.MOVE):getIntList())
 		end)
 
 		it("reads multi-slot innate lists at full length", function()
@@ -81,7 +81,7 @@ describe("MechFORGE utils", function()
 				},
 			})
 
-			assert.are.equal(2, utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getSize())
+			assert.are.equal(2, utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getIntSize())
 			assert.is_false(utils.isMechUpgradePowered(pawn, V.MOVE))
 			assert.is_true(utils.isMechUpgradePowered(pawn, V.HEALTH))
 		end)
