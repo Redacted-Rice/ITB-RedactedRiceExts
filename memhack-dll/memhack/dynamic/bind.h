@@ -1,13 +1,13 @@
 #ifndef DYNAMIC_BIND_H
 #define DYNAMIC_BIND_H
 
-#include "binding_status.h"
+#include <string>
 
 struct lua_State;
 
 namespace dynamic {
 
-BindingReport bind(lua_State* L = nullptr);
+bool bind(std::string& err, lua_State* L = nullptr);
 
 bool is_lookup_resource_ptr_bound();
 
