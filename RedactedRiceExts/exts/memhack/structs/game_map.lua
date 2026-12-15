@@ -12,6 +12,7 @@ local MemhackGameMap = memhack.structManager:define("GameMap", {
 	cores = { offset = 0x8490, type = "int" },
 	unknownObj1 = { offset = 0x90C8, type = "pointer", subType = "UnknownObj1", noSetter = true },
 	gridPower = { offset = 0xC040, type = "int" },
+	-- Gets the BoardPlayer object. Note this is different from the Board object in Lua
 	boardPlayer = { offset = 0xC204, type = "pointer", subType = "BoardPlayer", noSetter = true },
 	victoryScreen = { offset = 0xD650, type = "pointer", subType = "VictoryScreen", noSetter = true },
 })

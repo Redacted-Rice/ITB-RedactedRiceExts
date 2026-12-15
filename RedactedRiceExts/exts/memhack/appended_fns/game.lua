@@ -239,6 +239,43 @@ local function onGameClassInitialized(GameClass)
 		return self:GetUpgradeSelectedPawnId()
 	end
 
+	-- Number of turn resets remaining
+	GameClass.GetTurnResetsRemaining = function(self)
+		local boardPlayer = self:GetMemhackObj():getBoardPlayer()
+		if not boardPlayer then
+			return nil
+		end
+		return boardPlayer:getTurnResetsRemaining()
+	end
+
+	GameClass.SetTurnResetsRemaining = function(self, count)
+		if type(count) ~= "number" then
+			logger.logError(SUBMODULE, "TurnResetsRemaining must be a number, got %s", type(count))
+			return false
+		end
+		local boardPlayer = self:GetMemhackObj():getBoardPlayer()
+		if not boardPlayer then
+			logger.logError(SUBMODULE, "SetTurnResetsRemaining: BoardPlayer is not available")
+			return false
+		end
+		boardPlayer:setTurnResetsRemaining(count)
+		return true
+	end
+
+	GameClass.AddTurnResetsRemaining = function(self, amount)
+		if type(amount) ~= "number" then
+			logger.logError(SUBMODULE, "Amount must be a number, got %s", type(amount))
+			return false
+		end
+		local boardPlayer = self:GetMemhackObj():getBoardPlayer()
+		if not boardPlayer then
+			logger.logError(SUBMODULE, "AddTurnResetsRemaining: BoardPlayer is not available")
+			return false
+		end
+		boardPlayer:setTurnResetsRemaining(boardPlayer:getTurnResetsRemaining() + amount)
+		return true
+	end
+
 	-- In mission selected pawn
 	GameClass.GetSelectedPawn = function(self)
 		local boardPlayer = self:GetMemhackObj():getBoardPlayer()
