@@ -28,25 +28,6 @@ local function onBoardClassInitialized(BoardClass)
 		 self:GetMemhackObj():setPodLandingLoc(point)
 	end
 
-	-- Override the modloader version with this which will be more accurate
-	-- Keep the original on BoardClass so Game:GetSelectedPawn can fall back to it
-	BoardClass._origGetSelectedPawn = BoardClass.GetSelectedPawn
-	BoardClass.GetSelectedPawn = function(self)
-		if Game then
-			return Game:GetSelectedPawn()
-		end
-		return BoardClass._origGetSelectedPawn(self)
-	end
-
-	-- Also add an alias in Board class for api symmetry
-	BoardClass.SetSelectedPawn = function(self, pawn)
-		if Game then
-			Game:SetSelectedPawn(pawn)
-			return
-		end
-		logger.logError(SUBMODULE, "SetSelectedPawn: Game is not available")
-	end
-
 	-- Whether a point is safe to deploy the given pawn onto matching vanilla logic
 	BoardClass.IsSafeForDeployment = function(self, pawn, point, ignoreMechs)
 		if type(pawn) ~= "userdata" or GetUserdataType(pawn) ~= "Pawn" then
@@ -108,6 +89,71 @@ local function onBoardClassInitialized(BoardClass)
 		end
 
 		return true
+	end
+
+	-------------- BoardPlayer fields wrapped onto Board --------------------
+	-- Internally there are different structs for this through Game but for
+	-- logical consistency I rdefine them here regardless. All are just
+	-- passthroughs to the Game equivalent
+
+	BoardClass.GetTurnResetsRemaining = function(self)
+		if Game then
+			return Game:GetTurnResetsRemaining()
+		end
+		return nil
+	end
+
+	BoardClass.SetTurnResetsRemaining = function(self, count)
+		if Game then
+			return Game:SetTurnResetsRemaining(count)
+		end
+		logger.logError(SUBMODULE, "SetTurnResetsRemaining: Game is not available")
+		return false
+	end
+
+	BoardClass.AddTurnResetsRemaining = function(self, amount)
+		if Game then
+			return Game:AddTurnResetsRemaining(amount)
+		end
+		logger.logError(SUBMODULE, "AddTurnResetsRemaining: Game is not available")
+		return false
+	end
+
+	-- Override the modloader version with this which will be more accurate
+	-- Keep the original on BoardClass so Game:GetSelectedPawn can fall back to it
+	BoardClass._origGetSelectedPawn = BoardClass.GetSelectedPawn
+	BoardClass.GetSelectedPawn = function(self)
+		if Game then
+			return Game:GetSelectedPawn()
+		end
+		return BoardClass._origGetSelectedPawn(self)
+	end
+
+	-- Also add an alias in Board class for api symmetry
+	BoardClass.SetSelectedPawn = function(self, pawn)
+		if Game then
+			Game:SetSelectedPawn(pawn)
+			return
+		end
+		logger.logError(SUBMODULE, "SetSelectedPawn: Game is not available")
+	end
+
+	-- Gets the current shown deployment zone. Resets on pawn select/deselect
+	BoardClass.GetDeploymentZone = function(self)
+		if Game then
+			return Game:GetDeploymentZone()
+		end
+		return {}
+	end
+
+	-- Sets the current shown deployment zone. Resets on pawn select/deselect.
+	-- Empty tables clear the displayed zone
+	BoardClass.SetDeploymentZone = function(self, points)
+		if Game then
+			return Game:SetDeploymentZone(points)
+		end
+		logger.logError(SUBMODULE, "SetDeploymentZone: Game is not available")
+		return false
 	end
 end
 
