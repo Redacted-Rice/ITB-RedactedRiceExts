@@ -95,17 +95,6 @@ local function createMockDll()
 					state.bound = true
 					return true
 				end,
-				applyDefaultPatches = function()
-					return true
-				end,
-				logCommonBindings = function() end,
-				getActiveProfile = function()
-					return nil
-				end,
-				isGetActiveProfileBound = function()
-					return state.bound
-				end,
-				logGetActiveProfileBindings = function() end,
 				isLookupResourcePtrBound = function()
 					return state.bound
 				end,
@@ -120,32 +109,6 @@ local function createMockDll()
 					state.nextPtr = state.nextPtr + 4
 					return state.nextPtr
 				end,
-				isMechsDisabledEndsGameBound = function()
-					return false
-				end,
-				logMechsDisabledEndsGameBindings = function() end,
-				getMechsDisabledEndsGame = function()
-					return false
-				end,
-				setMechsDisabledEndsGame = function()
-					return false, "mock"
-				end,
-				isResetTurnCountLabelEnabledBound = function()
-					return false
-				end,
-				logResetTurnCountLabelEnabledBindings = function() end,
-				getResetTurnCountLabelEnabled = function()
-					return false
-				end,
-				setResetTurnCountLabelEnabled = function()
-					return true
-				end,
-				console = {
-					isBound = function()
-						return false
-					end,
-					logBindings = function() end,
-				},
 			}
 		end)(),
 	}
