@@ -2,7 +2,7 @@
 local MemhackHangarUi = memhack.structManager:define("HangarUi", {
 	-- BoardPawn* std::vector (head @ +0, next @ +4; capacity @ +0x58 in object layout).
 	pawnVector = { offset = 0x50, type = "struct", subType = "IntVector", noSetter = true },
-	startingPilotPawnId = { offset = 0x1A34, type = "int", noSetter = true },
+	selectedPawnId = { offset = 0x1A34, type = "int" },
 })
 
 -- Tries to get the hangar ui from the dll
