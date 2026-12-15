@@ -1,0 +1,69 @@
+#include "stdafx.h"
+#include "command_timetravel.h"
+#include "utils/branch_scan.h"
+#include "utils/discover_helpers.h"
+#include "utils/invoke_helpers.h"
+#include "../common/game_objects.h"
+
+namespace dynamic::console::command_timetravel {
+
+namespace {
+
+bool match_time_travel(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*strRva*/, std::uint32_t refRva,
+	void* result) {
+	const ExeImageInfo& exe = *ctx.exe;
+	auto* out = static_cast<utils::HandlerMatch*>(result);
+
+	std::uint32_t handlerRva = 0;
+	if (!utils::search_map_handler_loose(exe, refRva, &handlerRva)) {
+		return false;
+	}
+	out->handlerRva = handlerRva;
+	return true;
+}
+
+bool discover(const ExeImageInfo& exe, std::uintptr_t& outHandlerFn, DiscoveryError& err, lua_State* L) {
+	return utils::discover_string_handler(exe, "time_travel", match_time_travel, outHandlerFn, err, L, "time_travel");
+}
+
+} // namespace
+
+CommandTimeTravel& CommandTimeTravel::instance() {
+	static CommandTimeTravel g_unit;
+	return g_unit;
+}
+
+void CommandTimeTravel::reset() {
+	fn_ = 0;
+	bound_ = false;
+}
+
+void CommandTimeTravel::bind(dynamic::BindingReport& report, lua_State* L) {
+	utils::bind_single_handler(bound_, fn_, report, L, "console_time_travel", discover);
+}
+
+bool CommandTimeTravel::is_bound() const {
+	return bound_;
+}
+
+void CommandTimeTravel::log_bound_sites(lua_State* L) const {
+	utils::log_bound_handler(L, bound_, fn_, "[ConsoleTimeTravel] bound handler=");
+}
+
+int CommandTimeTravel::invoke(lua_State* L) {
+	if (!bound_ || fn_ == 0) {
+		return utils::push_fail(L, "timeTravel", "handler not_bound; refusing native call");
+	}
+	std::string err;
+	void* mission = nullptr;
+	if (!dynamic::common::game_objects::mission_object(L, &mission, err)) {
+		return utils::push_fail(L, "timeTravel", err);
+	}
+	if (!utils::guarded_fastcall_0(reinterpret_cast<void*>(fn_), mission)) {
+		return utils::push_fail(L, "timeTravel", utils::seh_fault_message("timeTravel"));
+	}
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
+} // namespace dynamic::console::command_timetravel
