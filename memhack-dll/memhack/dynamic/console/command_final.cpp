@@ -4,7 +4,6 @@
 #include "utils/branch_scan.h"
 #include "utils/discover_helpers.h"
 #include "utils/invoke_helpers.h"
-#include "../common/game_objects.h"
 #include "../../safememory.h"
 
 namespace dynamic::console::command_final {
@@ -19,8 +18,8 @@ bool match_final(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*str
 	if (!utils::search_map_handler_loose(exe, refRva, &handlerRva)) {
 		return false;
 	}
-	if (!utils::branch_contains_disp32(exe, refRva, 0x220u, kExploreMapFinalFlagDisp)
-	    && !utils::branch_contains_disp32(exe, handlerRva, 0x200u, kExploreMapFinalFlagDisp)) {
+	if (!utils::branch_contains_disp32(exe, refRva, 0x220u, kMapFinalFlagDisp)
+	    && !utils::branch_contains_disp32(exe, handlerRva, 0x200u, kMapFinalFlagDisp)) {
 		return false;
 	}
 	out->handlerRva = handlerRva;
@@ -62,13 +61,13 @@ int CommandFinal::invoke(lua_State* L) {
 
 	std::string err;
 	std::uint8_t* map = nullptr;
-	if (!dynamic::common::game_objects::explore_map(L, &map, err)) {
+	if (!utils::game_map_object(L, &map, err)) {
 		return utils::push_fail(L, "final", err);
 	}
 
-	auto* flag = map + kExploreMapFinalFlagDisp;
+	auto* flag = map + kMapFinalFlagDisp;
 	if (!SafeMemory::is_access_allowed(flag, 1, true)) {
-		return utils::push_fail(L, "final", "ExploreMap+0x5340 is not writable; refusing native call");
+		return utils::push_fail(L, "final", "map+0x5340 is not writable; refusing native call");
 	}
 	*flag = 1;
 
