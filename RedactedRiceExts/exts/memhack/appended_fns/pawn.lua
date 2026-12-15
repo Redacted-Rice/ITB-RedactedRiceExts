@@ -46,6 +46,17 @@ local function onPawnClassInitialized(BoardPawn, pawn)
 		self:GetMemhackObj():setMoveSpeed(moveSpeed)
 	end
 
+	BoardPawn.GetKillCount = function(self)
+		Assert.Equals("userdata", type(self), "Argument #0")
+		return self:GetMemhackObj():getKillCount()
+	end
+
+	BoardPawn.SetKillCount = function(self, killCount)
+		Assert.Equals("userdata", type(self), "Argument #0")
+		Assert.Equals("number", type(killCount), "Argument #1")
+		self:GetMemhackObj():setKillCount(killCount)
+	end
+
 	-- Only a set fn and not a get because the get is defined by the game already
 	-- This function seems to only work if the pawn doesn't have movement available. Not sure why but
 	-- its good enough for my needs ATM so not investigating further
