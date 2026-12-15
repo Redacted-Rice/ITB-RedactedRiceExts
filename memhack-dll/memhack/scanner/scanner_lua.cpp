@@ -322,6 +322,7 @@ int scanner_create(lua_State* L) {
 	size_t maxResults = 100000;
 	size_t alignment = 0;
 	bool checkTiming = false;
+	bool heapOnly = false;
 
 	if (lua_istable(L, 2)) {
 		lua_pushstring(L, "maxResults");
@@ -356,6 +357,13 @@ int scanner_create(lua_State* L) {
 			checkTiming = lua_toboolean(L, -1);
 		}
 		lua_pop(L, 1);
+
+		lua_pushstring(L, "heapOnly");
+		lua_gettable(L, 2);
+		if (lua_isboolean(L, -1)) {
+			heapOnly = lua_toboolean(L, -1);
+		}
+		lua_pop(L, 1);
 	}
 
 	// Create appropriate scanner based on data type
@@ -388,6 +396,7 @@ int scanner_create(lua_State* L) {
 
 	// Set timing option
 	scanner->setCheckTiming(checkTiming);
+	scanner->setHeapOnly(heapOnly);
 
 	// Set metatable for garbage collection
 	luaL_getmetatable(L, "Scanner");

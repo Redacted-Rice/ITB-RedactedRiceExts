@@ -42,7 +42,7 @@ int Scanner::getMaxThreads() {
 // Base constructor - common initialization for all scanners
 Scanner::Scanner(size_t maxResults, size_t alignment) :
 	maxResults(maxResults), alignment(alignment), firstScanDone(false),
-	maxResultsReached(false), checkTiming(false), lastScanType(ScanType::EXACT), invalidAddressCount(0)
+	maxResultsReached(false), checkTiming(false), heapOnly(false), lastScanType(ScanType::EXACT), invalidAddressCount(0)
 {
 	// Always allow at least one result
 	if (maxResults == 0) {
@@ -179,6 +179,25 @@ std::vector<MemoryRegion> Scanner::enumerateSafeRegions() {
 	return regions;
 }
 
+std::vector<MemoryRegion> Scanner::enumerateHeapRegions() {
+	std::vector<MemoryRegion> regions;
+	const std::vector<SafeMemory::Region> heapRegions = SafeMemory::get_heap_regions(false);
+	regions.reserve(heapRegions.size());
+
+	for (const SafeMemory::Region& region : heapRegions) {
+		MEMORY_BASIC_INFORMATION mbi{};
+		if (VirtualQuery((LPCVOID)region.base, &mbi, sizeof(mbi)) != sizeof(mbi)) {
+			continue;
+		}
+		if (ScannerHeap::isInScannerHeap(mbi.AllocationBase)) {
+			continue;
+		}
+		regions.emplace_back(region.base, region.size);
+	}
+
+	return regions;
+}
+
 // Default first scan implementation - parallel region scanning
 void Scanner::firstScanImpl(ScanType scanType, const void* targetValue, size_t valueSize) {
 	// Call hook for scanner-specific scan type validation
@@ -186,11 +205,10 @@ void Scanner::firstScanImpl(ScanType scanType, const void* targetValue, size_t v
 		return;
 	}
 
-	// Enumerate all safe regions
-	std::vector<MemoryRegion> regions = enumerateSafeRegions();
+	std::vector<MemoryRegion> regions = heapOnly ? enumerateHeapRegions() : enumerateSafeRegions();
 
 	if (regions.empty()) {
-		addError("No scannable memory regions found");
+		addError(heapOnly ? "No scannable heap regions found" : "No scannable memory regions found");
 		return;
 	}
 

@@ -106,6 +106,7 @@ function memhack:init(mockDll)
 	self._subobjects.skillCoreSync = require(path.."scripts/skill_core_sync")
 	self._subobjects.upgradeMenuTracker = require(path.."scripts/upgrade_menu_tracker")
 	self._subobjects.deployZoneTracker = require(path.."scripts/deploy_zone_tracker")
+	self._subobjects.ceo = require(path.."scripts/ceo")
 
 	self:exposeAPI()
 
@@ -129,6 +130,9 @@ function memhack:init(mockDll)
 		logger.logError(SUBMODULE, "Dynamic bind at init failed for unknown reasons")
 	end
 
+	-- init after binding as it requires the lookup ptrs to be available
+	self._subobjects.ceo:init()
+
 	-- Register events
 	self:addEvents()
 end
@@ -136,8 +140,8 @@ end
 function memhack:bindDynamic()
 	local ok, bindErr = self.dll.dynamic.bind()
 
-	-- Set the null resource cache now that its bound. It lazy inits on first need
-	memhack.structs.Pilot._resetNullResourceCache()
+	-- Clear null resource cache so it lazy inits against the newly bound DLL
+	memhack.helpers.resetNullResourceCache()
 	return ok, bindErr
 end
 
@@ -147,7 +151,9 @@ function memhack:exposeAPI()
 	self.stateTracker = self._subobjects.stateTracker
 	self.skillCoreSync = self._subobjects.skillCoreSync
 	self.deployZoneTracker = self._subobjects.deployZoneTracker
+	self.ceo = self._subobjects.ceo
 
+	-- Getters for memhack only structs
 	function self.tryGetApp(...) return self.structs.App.tryGet(...) end
 	function self.tryGetGame(...) return self.structs.GameMap.tryGet(...) end
 	function self.tryGetMainMenu(...) return self.structs.MainMenu.tryGet(...) end

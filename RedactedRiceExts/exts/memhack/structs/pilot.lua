@@ -239,34 +239,6 @@ function Pilot:isPiloting()
 	return self:getPawnId() ~= nil
 end
 
-function Pilot._lookupResourcePtr(path)
-	if not path then
-		return nil
-	end
-	return memhack.dll.dynamic.lookupResourcePtr(path)
-end
-
--- Missing portrait paths resolve to nullResource.png via engine lookup.
--- Lazy init after binding
-Pilot._nullResource = nil
-
-function Pilot._resetNullResourceCache()
-	Pilot._nullResource = nil
-end
-
-function Pilot._getNullResource()
-	if Pilot._nullResource ~= nil then
-		return Pilot._nullResource
-	end
-	Pilot._nullResource = Pilot._lookupResourcePtr("nullResource.png")
-	return Pilot._nullResource
-end
-
-function Pilot._portraitFound(addr)
-	local nullResource = Pilot._getNullResource()
-	return addr ~= nil and addr ~= 0 and addr ~= nullResource
-end
-
 function Pilot._findPortraitPaths(pilotId)
 	local def = pilotId and _G[pilotId]
 	local portraitField = def and def.Portrait
@@ -288,17 +260,17 @@ end
 
 function Pilot._lookupPortraitPtrs(pilotId)
 	local spec = Pilot._findPortraitPaths(pilotId)
-	local base = Pilot._lookupResourcePtr(spec.base)
-	if not Pilot._portraitFound(base) then
+	local base = memhack.helpers.lookupResourcePtr(spec.base)
+	if not memhack.helpers.resourceFound(base) then
 		logger.logWarn(SUBMODULE, "_lookupPortraitPtrs(%q) failed: base portrait not found", pilotId)
 		return nil
 	end
 
 	return {
 		base = base,
-		damaged = Pilot._lookupResourcePtr(spec.damaged),
-		blink = Pilot._lookupResourcePtr(spec.blink),
-		glare = Pilot._lookupResourcePtr(spec.glare),
+		damaged = memhack.helpers.lookupResourcePtr(spec.damaged),
+		blink = memhack.helpers.lookupResourcePtr(spec.blink),
+		glare = memhack.helpers.lookupResourcePtr(spec.glare),
 	}
 end
 

@@ -22,7 +22,7 @@ const size_t CHUNK_THRESHOLD = 4096;
 struct MemoryRegion {
 	uintptr_t base;
 	size_t size;
-	
+
 	MemoryRegion() : base(0), size(0) {}
 	MemoryRegion(uintptr_t b, size_t s) : base(b), size(s) {}
 };
@@ -102,7 +102,11 @@ public:
 	// Timing
 	virtual void setCheckTiming(bool enabled) { checkTiming = enabled; }
 	virtual bool getCheckTiming() const { return checkTiming; }
-	
+
+	// Limit first scan to process heap regions (instead of all safe regions)
+	virtual void setHeapOnly(bool enabled) { heapOnly = enabled; }
+	virtual bool getHeapOnly() const { return heapOnly; }
+
 	// Parallelization control
 	static void setNumThreads(int numThreads); // 0 = auto (use all cores), 1 = single-threaded
 	static int getNumThreads();
@@ -116,6 +120,7 @@ protected:
 	bool firstScanDone;
 	bool maxResultsReached;
 	bool checkTiming;
+	bool heapOnly;
 	ScanType lastScanType;
 
 	// Error tracking (mutable so const methods can log errors)
@@ -141,6 +146,7 @@ protected:
 
 	// Enumerate all safe memory regions for scanning
 	std::vector<MemoryRegion> enumerateSafeRegions();
+	std::vector<MemoryRegion> enumerateHeapRegions();
 
 	// Base class provides default region loop implementation
 	virtual void firstScanImpl(ScanType scanType, const void* targetValue, size_t valueSize);
