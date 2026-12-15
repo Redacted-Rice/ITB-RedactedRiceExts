@@ -1,11 +1,9 @@
 #include "stdafx.h"
-#include "scan.h"
-#include "../utils.h"
-#include "../../safememory.h"
+#include "resource_lookup_scan.h"
+#include "utils.h"
+#include "../safememory.h"
 
 #include <cstring>
-
-namespace lookup_resource_ptr {
 
 namespace {
 
@@ -137,5 +135,3 @@ bool function_body_calls_target(uintptr_t funcStart, size_t maxScanBytes, uintpt
 	}
 	return false;
 }
-
-} // namespace lookup_resource_ptr
