@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "lua_functions.h"
 #include "resolve.h"
+#include "../../../lua_helpers.h"
 
 namespace dynamic::get_profile {
 
@@ -18,33 +19,12 @@ int lua_get_active_profile(lua_State* L) {
 	return 1;
 }
 
-int lua_is_get_active_profile_bound(lua_State* L) {
-	lua_pushboolean(L, GetProfile::instance().is_bound() ? 1 : 0);
-	return 1;
-}
-
-int lua_log_get_active_profile_bindings(lua_State* L) {
-	if (!L) {
-		return 0;
-	}
-	GetProfile::instance().log_bound_sites(L);
-	return 0;
-}
-
 } // namespace
 
 void add_lua_functions(lua_State* L) {
-	lua_pushstring(L, "getActiveProfile");
-	lua_pushcfunction(L, lua_get_active_profile);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "isGetActiveProfileBound");
-	lua_pushcfunction(L, lua_is_get_active_profile_bound);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "logGetActiveProfileBindings");
-	lua_pushcfunction(L, lua_log_get_active_profile_bindings);
-	lua_rawset(L, -3);
+	lua_rawset_cfunction(L, "getActiveProfile", lua_get_active_profile);
+	lua_rawset_cfunction(L, "isGetActiveProfileBound", lua_singleton_is_bound<GetProfile>);
+	lua_rawset_cfunction(L, "logGetActiveProfileBindings", lua_singleton_log_bindings<GetProfile>);
 }
 
 } // namespace dynamic::get_profile

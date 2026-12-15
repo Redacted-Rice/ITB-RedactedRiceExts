@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "process.h"
 #include "safememory.h"
+#include "lua_helpers.h"
 
 #include <cstring>
 
@@ -132,11 +133,6 @@ void add_process_functions(lua_State* L) {
 		luaL_error(L, "add_process_functions failed: parent table does not exist");
 	}
 
-	lua_pushstring(L, "getExeBase");
-	lua_pushcfunction(L, get_exe_base);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "getHeapRegions");
-	lua_pushcfunction(L, get_heap_regions);
-	lua_rawset(L, -3);
+	lua_rawset_cfunction(L, "getExeBase", get_exe_base);
+	lua_rawset_cfunction(L, "getHeapRegions", get_heap_regions);
 }

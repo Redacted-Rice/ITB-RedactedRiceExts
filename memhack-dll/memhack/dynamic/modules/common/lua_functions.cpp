@@ -3,6 +3,7 @@
 #include "anchors/null_resource_anchor.h"
 #include "anchors/ach_command_anchor.h"
 #include "string_ctor.h"
+#include "../../../lua_helpers.h"
 
 namespace dynamic::common {
 
@@ -24,9 +25,7 @@ int lua_log_bound_sites(lua_State* L) {
 } // namespace
 
 void add_lua_functions(lua_State* L) {
-	lua_pushstring(L, "logCommonBindings");
-	lua_pushcfunction(L, lua_log_bound_sites);
-	lua_rawset(L, -3);
+	lua_rawset_cfunction(L, "logCommonBindings", lua_log_bound_sites);
 }
 
 } // namespace dynamic::common

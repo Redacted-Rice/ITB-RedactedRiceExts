@@ -2,6 +2,7 @@
 #include "lua_functions.h"
 #include "patch.h"
 #include "../../internal/invoke/invoke_error.h"
+#include "../../../lua_helpers.h"
 
 #include <string>
 
@@ -11,16 +12,6 @@ namespace {
 
 constexpr const char* kSetEntry = "setMechsDisabledEndsGame";
 constexpr const char* kGetEntry = "getMechsDisabledEndsGame";
-
-int lua_is_bound(lua_State* L) {
-	lua_pushboolean(L, SquadDisabledEndsGame::instance().is_bound() ? 1 : 0);
-	return 1;
-}
-
-int lua_log_bindings(lua_State* L) {
-	SquadDisabledEndsGame::instance().log_bound_sites(L);
-	return 0;
-}
 
 int lua_set_mechs_disabled_ends_game(lua_State* L) {
 	const bool endsGame = (lua_gettop(L) >= 1) ? (lua_toboolean(L, 1) != 0) : true;
@@ -46,21 +37,10 @@ int lua_get_mechs_disabled_ends_game(lua_State* L) {
 } // namespace
 
 void add_lua_functions(lua_State* L) {
-	lua_pushstring(L, "logMechsDisabledEndsGameBindings");
-	lua_pushcfunction(L, lua_log_bindings);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "isMechsDisabledEndsGameBound");
-	lua_pushcfunction(L, lua_is_bound);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, kGetEntry);
-	lua_pushcfunction(L, lua_get_mechs_disabled_ends_game);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, kSetEntry);
-	lua_pushcfunction(L, lua_set_mechs_disabled_ends_game);
-	lua_rawset(L, -3);
+	lua_rawset_cfunction(L, "logMechsDisabledEndsGameBindings", lua_singleton_log_bindings<SquadDisabledEndsGame>);
+	lua_rawset_cfunction(L, "isMechsDisabledEndsGameBound", lua_singleton_is_bound<SquadDisabledEndsGame>);
+	lua_rawset_cfunction(L, kGetEntry, lua_get_mechs_disabled_ends_game);
+	lua_rawset_cfunction(L, kSetEntry, lua_set_mechs_disabled_ends_game);
 }
 
 } // namespace dynamic::squad_disabled_ends_game

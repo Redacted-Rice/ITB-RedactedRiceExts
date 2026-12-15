@@ -13,100 +13,37 @@
 #include "command_instantwin.h"
 #include "command_timetravel.h"
 #include "command_secret.h"
-#include "lua_entry.h"
+#include "../../../lua_helpers.h"
 
 namespace dynamic::console {
-
-namespace {
-
-int lua_is_bound(lua_State* L) {
-	lua_pushboolean(L, Console::instance().is_bound() ? 1 : 0);
-	return 1;
-}
-
-int lua_log_bindings(lua_State* L) {
-	Console::instance().log_bound_sites(L);
-	return 0;
-}
-
-int lua_ach(lua_State* L) {
-	return command_ach::CommandAch::instance().invoke(L);
-}
-
-int lua_boss(lua_State* L) {
-	return command_boss::CommandBoss::instance().invoke(L);
-}
-
-int lua_explore(lua_State* L) {
-	return command_explore::CommandExplore::instance().invoke(L);
-}
-
-int lua_final(lua_State* L) {
-	return command_final::CommandFinal::instance().invoke(L);
-}
-
-int lua_leave(lua_State* L) {
-	return command_leave::CommandLeave::instance().invoke(L);
-}
-
-int lua_unlock_all(lua_State* L) {
-	return command_unlock::CommandUnlock::instance().invoke_all(L);
-}
-
-int lua_unlock_all_achievements(lua_State* L) {
-	return command_unlock::CommandUnlock::instance().invoke_all_achievements(L);
-}
-
-int lua_xp(lua_State* L) {
-	return command_xp::CommandXp::instance().invoke(L);
-}
-
-int lua_win(lua_State* L) {
-	return command_win::CommandWin::instance().invoke(L);
-}
-
-int lua_kill(lua_State* L) {
-	return command_kill::CommandKill::instance().invoke(L);
-}
-
-int lua_instant_win(lua_State* L) {
-	return command_instantwin::CommandInstantWin::instance().invoke(L);
-}
-
-int lua_time_travel(lua_State* L) {
-	return command_timetravel::CommandTimeTravel::instance().invoke(L);
-}
-
-int lua_secret(lua_State* L) {
-	return command_secret::CommandSecret::instance().invoke(L);
-}
-
-void set_fn(lua_State* L, const char* name, lua_CFunction fn) {
-	lua_pushstring(L, name);
-	lua_pushcfunction(L, fn);
-	lua_rawset(L, -3);
-}
-
-} // namespace
 
 void add_lua_functions(lua_State* L) {
 	lua_newtable(L);
 
-	set_fn(L, "ach", lua_ach);
-	set_fn(L, "boss", lua_boss);
-	set_fn(L, "explore", lua_explore);
-	set_fn(L, "final", lua_final);
-	set_fn(L, "isBound", lua_is_bound);
-	set_fn(L, "leave", lua_leave);
-	set_fn(L, "logBindings", lua_log_bindings);
-	set_fn(L, "unlockAll", lua_unlock_all);
-	set_fn(L, "unlockAllAchievements", lua_unlock_all_achievements);
-	set_fn(L, "xp", lua_xp);
-	set_fn(L, "win", lua_win);
-	set_fn(L, "kill", lua_kill);
-	set_fn(L, "instantWin", lua_instant_win);
-	set_fn(L, "timeTravel", lua_time_travel);
-	set_fn(L, "secret", lua_secret);
+	lua_rawset_cfunction(L, "ach", lua_singleton_member<command_ach::CommandAch, &command_ach::CommandAch::invoke>);
+	lua_rawset_cfunction(L, "boss", lua_singleton_member<command_boss::CommandBoss, &command_boss::CommandBoss::invoke>);
+	lua_rawset_cfunction(L, "explore",
+	                     lua_singleton_member<command_explore::CommandExplore, &command_explore::CommandExplore::invoke>);
+	lua_rawset_cfunction(L, "final", lua_singleton_member<command_final::CommandFinal, &command_final::CommandFinal::invoke>);
+	lua_rawset_cfunction(L, "isBound", lua_singleton_is_bound<Console>);
+	lua_rawset_cfunction(L, "leave", lua_singleton_member<command_leave::CommandLeave, &command_leave::CommandLeave::invoke>);
+	lua_rawset_cfunction(L, "logBindings", lua_singleton_log_bindings<Console>);
+	lua_rawset_cfunction(L, "unlockAll",
+	                     lua_singleton_member<command_unlock::CommandUnlock, &command_unlock::CommandUnlock::invoke_all>);
+	lua_rawset_cfunction(
+		L, "unlockAllAchievements",
+		lua_singleton_member<command_unlock::CommandUnlock, &command_unlock::CommandUnlock::invoke_all_achievements>);
+	lua_rawset_cfunction(L, "xp", lua_singleton_member<command_xp::CommandXp, &command_xp::CommandXp::invoke>);
+	lua_rawset_cfunction(L, "win", lua_singleton_member<command_win::CommandWin, &command_win::CommandWin::invoke>);
+	lua_rawset_cfunction(L, "kill", lua_singleton_member<command_kill::CommandKill, &command_kill::CommandKill::invoke>);
+	lua_rawset_cfunction(L, "instantWin",
+	                     lua_singleton_member<command_instantwin::CommandInstantWin,
+	                                            &command_instantwin::CommandInstantWin::invoke>);
+	lua_rawset_cfunction(L, "timeTravel",
+	                     lua_singleton_member<command_timetravel::CommandTimeTravel,
+	                                            &command_timetravel::CommandTimeTravel::invoke>);
+	lua_rawset_cfunction(L, "secret",
+	                     lua_singleton_member<command_secret::CommandSecret, &command_secret::CommandSecret::invoke>);
 
 	lua_setfield(L, -2, "console");
 }
