@@ -5,6 +5,7 @@
 #include "../modules/common/anchors/ach_command_anchor.h"
 #include "../modules/common/string_ctor.h"
 #include "../modules/get_profile/resolve.h"
+#include "../modules/get_app/resolve.h"
 #include "../modules/lookup_resource_ptr/resolve.h"
 #include "../modules/console/console.h"
 #include "../modules/squad_disabled_ends_game/patch.h"
@@ -25,6 +26,7 @@ BindingReport bind(lua_State* L) {
 
 		// exposed functions/function orchestrators
 		&get_profile::GetProfile::instance(),
+		&get_app::GetApp::instance(),
 		&lookup_resource_ptr::LookupResourcePtr::instance(),
 		&squad_disabled_ends_game::SquadDisabledEndsGame::instance(),
 		&reset_turn_count_label_enabled::ResetTurnCountLabelEnabled::instance(),

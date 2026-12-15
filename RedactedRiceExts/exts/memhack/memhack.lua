@@ -88,9 +88,12 @@ function memhack:init(mockDll)
 	require(path.."structs/board_pawn")
 	require(path.."structs/game_strategy_map")
 	require(path.."structs/gameplay_console")
+	require(path.."structs/hangar_ui")
+	require(path.."structs/main_menu")
 	require(path.."structs/profile")
 	require(path.."structs/board")
 	require(path.."structs/game_map")
+	require(path.."structs/app")
 
 	-- Load added functions to existing game classes
 	require(path.."appended_fns/board")
@@ -144,6 +147,12 @@ function memhack:exposeAPI()
 	self.stateTracker = self._subobjects.stateTracker
 	self.skillCoreSync = self._subobjects.skillCoreSync
 	self.deployZoneTracker = self._subobjects.deployZoneTracker
+
+	function self.tryGetApp(...) return self.structs.App.tryGet(...) end
+	function self.tryGetGame(...) return self.structs.GameMap.tryGet(...) end
+	function self.tryGetMainMenu(...) return self.structs.MainMenu.tryGet(...) end
+	function self.tryGetHangarUi(...) return self.structs.HangarUi.tryGet(...) end
+	function self.tryGetActiveProfile(...) return self.structs.Profile.tryGetActive(...) end
 end
 
 function memhack:load()

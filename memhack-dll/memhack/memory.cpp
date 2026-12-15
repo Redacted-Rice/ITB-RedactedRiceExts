@@ -42,6 +42,19 @@ int get_userdata_addr(lua_State* L) {
 	return 1;
 }
 
+// Overwrite the pointer inside a luabind instance (userdata[0][2]).
+// This allows use to retarget things like Pawn lua objects
+int set_userdata_addr(lua_State* L) {
+	luaL_checktype(L, 1, LUA_TUSERDATA);
+	const std::uintptr_t addr = static_cast<std::uintptr_t>(luaL_checkinteger(L, 2));
+	void*** userdata = reinterpret_cast<void***>(lua_touserdata(L, 1));
+	if (userdata == nullptr || userdata[0] == nullptr) {
+		luaL_error(L, "invalid userdata");
+	}
+	userdata[0][2] = reinterpret_cast<void*>(static_cast<size_t>(addr));
+	return 0;
+}
+
 // Optional second argument: allocation size in bytes including the null terminator
 // (must be >= len + 1). When omitted, allocates the minimal multiple of 
 // STRING_BUFFER_SEGMENT_SIZE that fits the string.
@@ -408,6 +421,7 @@ void add_memory_functions(lua_State* L) {
 	lua_rawset_integer(L, "MAX_BYTE_ARRAY_LENGTH", MAX_BYTE_ARRAY_LENGTH);
 
 	lua_rawset_cfunction(L, "getUserdataAddr", get_userdata_addr);
+	lua_rawset_cfunction(L, "setUserdataAddr", set_userdata_addr);
 	lua_rawset_cfunction(L, "allocNullTermString", alloc_null_term_string);
 	lua_rawset_cfunction(L, "freeNullTermString", free_null_term_string);
 	lua_rawset_cfunction(L, "allocByteArray", alloc_byte_array);

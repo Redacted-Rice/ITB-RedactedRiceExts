@@ -219,6 +219,8 @@
     <ClCompile Include="dynamic\modules\common\lua_functions.cpp" />
     <ClCompile Include="dynamic\modules\common\string_ctor.cpp" />
     <ClCompile Include="dynamic\modules\get_profile\resolve.cpp" />
+    <ClCompile Include="dynamic\modules\get_app\resolve.cpp" />
+    <ClCompile Include="dynamic\modules\get_app\lua_functions.cpp" />
     <ClCompile Include="dynamic\modules\common\game_objects.cpp" />
     <ClCompile Include="dynamic\modules\squad_disabled_ends_game\patch.cpp" />
     <ClCompile Include="dynamic\modules\squad_disabled_ends_game\lua_functions.cpp" />
@@ -283,6 +285,8 @@
     <ClInclude Include="dynamic\modules\common\lua_functions.h" />
     <ClInclude Include="dynamic\modules\common\string_ctor.h" />
     <ClInclude Include="dynamic\modules\get_profile\resolve.h" />
+    <ClInclude Include="dynamic\modules\get_app\resolve.h" />
+    <ClInclude Include="dynamic\modules\get_app\lua_functions.h" />
     <ClInclude Include="dynamic\modules\common\game_objects.h" />
     <ClInclude Include="dynamic\modules\common\layout.h" />
     <ClInclude Include="dynamic\modules\squad_disabled_ends_game\patch.h" />

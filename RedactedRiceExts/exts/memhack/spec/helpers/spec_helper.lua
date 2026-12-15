@@ -106,6 +106,13 @@ local function createMockDll()
 					return state.bound
 				end,
 				logGetActiveProfileBindings = function() end,
+				getApp = function()
+					return nil
+				end,
+				isGetAppBound = function()
+					return state.bound
+				end,
+				logGetAppBindings = function() end,
 				isLookupResourcePtrBound = function()
 					return state.bound
 				end,
