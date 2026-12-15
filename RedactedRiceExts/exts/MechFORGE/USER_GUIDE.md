@@ -43,7 +43,7 @@ This provides APIs to register custom effects when upgrades are added or removed
 
 An example custom upgrade can be found in the AT-AT mech in the Star Wars Empire squad. In it I replace the "+1 Move" upgrade with an "Armored" upgrade.
 
-Custom upgrades are currently only defined based on PawnType. If there is a need for other options, refer to the [Getting Help](#getting-help) section to ask for what is needed.
+Custom upgrades are keyed by mech type (`pawn:GetType()`) or pilot id (the pilot ID assigned to the pawn). When both match, MechFORGE picks one config using `priority` (lower wins - ties prefer the pilot).
 
 ### Dependencies
 
@@ -72,6 +72,7 @@ Registration: `registerMechUpgrade(slot, options)`.
 | `tooltip` | Optional. Same types as `name`. Hangar hover tooltip text when set. Otherwise no tooltip will be shown. |
 | `numCores` | Optional. Integer greater than 1 for multi-reactor layouts. Single core upgrades can omit this field. |
 | `removeUpgrade` | Optional. Defaults to `false`. When `true`, clears the innate reactor row (zero core sockets). Cannot be combined with `numCores` or `onPowered` / `onUnpowered` / `onCoreChanged` (warnings if callbacks are passed). Tooltip and `name` still apply. Vanilla stat compensation is not applied. |
+| `compensateVanillaBonus` | Optional. Defaults to true when `coreSlots > 0` and `removeUpgrade` is false. If true, MechFORGE will compensate/undo the vanilla bonuses applied by the slot |
 | `onPowered` / `onUnpowered` | Optional pair. Both set or both omitted. |
 | `onCoreChanged` | Optional. Any core list change on this slot. |
 
@@ -84,19 +85,29 @@ mech_forge:registerMechUpgrade(mech_forge.VANILLA_UPGRADES.HEALTH, {
 })
 ```
 
+Pilot based example (applies to any mech while that pilot is assigned):
+
+```lua
+mech_forge:registerMechUpgrade(mech_forge.VANILLA_UPGRADES.MOVE, {
+  pilotId = "Pilot_CoolMechUpgrades",
+  name = "Veteran Thrusters",
+  tooltip = "Pilot_CoolMechUpgrades_Move_Tooltip",
+})
+```
+
 Example with callbacks:
 
 ```lua
 mech_forge:registerMechUpgrade(mech_forge.VANILLA_UPGRADES.HEALTH, {
   mechType = "MyCustomMech",
   name = "Cool Effect",
-  onPowered = function(slot, pawn, pawnId, mechType, newList)
+  onPowered = function(config, slot, pawn, pawnId, newList)
     -- slot just became fully powered (every entry in newList is a powered core type)
   end,
-  onUnpowered = function(slot, pawn, pawnId, mechType, oldList)
+  onUnpowered = function(config, slot, pawn, pawnId, oldList)
     -- slot just became unpowered
   end,
-  onCoreChanged = function(slot, pawn, pawnId, mechType, oldList, newList)
+  onCoreChanged = function(config, slot, pawn, pawnId, oldList, newList)
     -- any change on this slot, including first sync when entering a run
   end,
 })
@@ -116,20 +127,24 @@ MechFORGE events/hooks support priority. The code to revert vanilla upgrade effe
 
 Examples:
 ```lua
-mech_forge:addMechUpgradePoweredHook(function(slot, pawn, pawnId, mechType, newList)
+mech_forge:addMechUpgradePoweredHook(function(slot, pawn, pawnId, config, newList)
+  -- config: MechFORGE upgrade table for this transition, or nil
+end)
+
+mech_forge:addMechUpgradeUnpoweredHook(function(slot, pawn, pawnId, config, oldList)
   -- ...
 end)
 
-mech_forge.events.onMechUpgradeCoreChanged:subscribe(function(slot, pawn, pawnId, mechType, oldList, newList)
-  -- ...
+mech_forge.events.onMechUpgradeCoreChanged:subscribe(function(slot, pawn, pawnId, oldConfig, newConfig, oldList, newList)
+  -- oldConfig / newConfig: config before and after; same reference when only cores changed
 end)
 ```
 
 Events:
 
-* `onMechUpgradeCoreChanged` - any core value change on HP or Move slot
-* `onMechUpgradePowered` - transition from unpowered to powered
-* `onMechUpgradeUnpowered` - powered to unpowered
+* `onMechUpgradeCoreChanged` — `(slot, pawn, pawnId, oldConfig, newConfig, oldList, newList)`
+* `onMechUpgradePowered` — `(slot, pawn, pawnId, config, newList)`
+* `onMechUpgradeUnpowered` — `(slot, pawn, pawnId, config, oldList)`
 
 Powered state: each slot uses `memhack.CORE_TYPE_NONE` for empty. Every slot must be a non-`NONE` core type for the upgrade to count as powered (see `pawn:IsHpPowered()` / `IsMovePowered()`).
 

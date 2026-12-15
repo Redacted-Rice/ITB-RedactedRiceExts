@@ -143,7 +143,9 @@ function mf_manager:_subscribeUpgradeCallbackEvents()
 
 	hooks.events.onMechUpgradeCoreChanged:subscribe(function(slot, pawn, pawnId, oldConfig, newConfig, oldList, newList)
 		self:_invokeRegisteredCallback(oldConfig, "onCoreChanged", slot, pawn, pawnId, oldList, newList)
-		self:_invokeRegisteredCallback(newConfig, "onCoreChanged", slot, pawn, pawnId, oldList, newList)
+		if newConfig ~= oldConfig then
+			self:_invokeRegisteredCallback(newConfig, "onCoreChanged", slot, pawn, pawnId, oldList, newList)
+		end
 	end, priority)
 
 	hooks.events.onMechUpgradePowered:subscribe(function(slot, pawn, pawnId, config, newList)
