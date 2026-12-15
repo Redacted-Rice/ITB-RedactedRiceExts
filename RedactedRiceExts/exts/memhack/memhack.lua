@@ -10,7 +10,6 @@ memhack.DEBUG = {
 	HOOKS = false,    -- hooks module
 	STRUCTS = false,  -- struct operations (saveVal writes)
 	STATE_TRACKER = false, -- state_tracker module
-	DEPLOY_ZONE_TRACKER = false, -- deploy_zone_tracker module
 	SCANNER = false, -- scanner operations (very verbose)
 	SKILL_CORE_SYNC = false, -- skill core bonus syncing
 }
@@ -154,8 +153,8 @@ function memhack:addEvents()
 	end)
 
 	-- Other miscellaneous events we need
-	modApi.events.onPawnSelectedForDeployment:subscribe(function(pawnId)
-		deployZoneTracker:_recalculate(pawnId)
+	modApi.events.onPawnSelectedForDeployment:subscribe(function()
+		deployZoneTracker:_recalculate()
 	end)
 
 	modApi.events.onPawnUnselectedForDeployment:subscribe(function()
@@ -163,11 +162,6 @@ function memhack:addEvents()
 	end)
 
 	modApi.events.onDeploymentPhaseStart:subscribe(function()
-		deployZoneTracker:_reset()
+		deployZoneTracker:_recalculate()
 	end)
-
-	modApi.events.onDeploymentPhaseEnd:subscribe(function()
-		deployZoneTracker:_reset()
-	end)
-
 end
