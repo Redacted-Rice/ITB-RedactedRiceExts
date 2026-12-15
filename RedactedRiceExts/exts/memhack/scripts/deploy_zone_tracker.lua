@@ -4,8 +4,7 @@
 local deployZoneTracker = {}
 
 local logger = memhack.logger
-local debug = memhack.DEBUG.ENABLED and memhack.DEBUG.DEPLOY_ZONE_TRACKER
-local SUBMODULE = logger.register("Memhack", "DeployZoneTracker", debug)
+local SUBMODULE = logger.register("Memhack", "DeployZoneTracker", memhack.DEBUG.ENABLED)
 
 -- Shallow list clone so hooks can mutate the working zone without touching vanilla
 function deployZoneTracker:_cloneZoneList(points)
@@ -17,7 +16,7 @@ function deployZoneTracker:_cloneZoneList(points)
 end
 
 function deployZoneTracker:_liveMatches(points)
-	if not Game then
+	if not Game or not Game.GetMemhackObj then
 		return points == nil or #points == 0
 	end
 	local boardPlayer = Game:GetMemhackObj():getBoardPlayer()
@@ -32,24 +31,28 @@ function deployZoneTracker:_liveMatches(points)
 	return vec:listMatches(points or {})
 end
 
-function deployZoneTracker:_reset()
+function deployZoneTracker:_writeLiveZone(points)
+	if not Game or not Game.SetDeploymentZone then
+		return false
+	end
+	return Game:SetDeploymentZone(points)
 end
 
-function deployZoneTracker:_recalculate(pawnId)
+function deployZoneTracker:_recalculate()
 	if not Game then
 		return
 	end
 
-	local defaultZone = Game:GetDeploymentZone()
-	if not defaultZone or #defaultZone < 1 then
+	local vanilla = Game:GetDeploymentZone()
+	if not vanilla or #vanilla < 1 then
 		return
 	end
 
-	local currentZone = self:_cloneZoneList(defaultZone)
-	memhack.hooks.fireDeploymentPointsRecalculatedHooks(defaultZone, currentZone, pawnId)
+	local currentZone = self:_cloneZoneList(vanilla)
+	memhack.hooks.fireDeploymentPointsRecalculatedHooks(vanilla, currentZone)
 
 	if not self:_liveMatches(currentZone) then
-		Game:SetDeploymentZone(currentZone)
+		self:_writeLiveZone(currentZone)
 	end
 end
 
