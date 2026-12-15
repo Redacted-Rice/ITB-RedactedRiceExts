@@ -93,21 +93,11 @@ std::vector<uintptr_t> find_string_in_range(uintptr_t start, size_t size, const 
 	}
 
 	const uint8_t* data = reinterpret_cast<const uint8_t*>(start);
-	if (size < needleLen + 1) {
-		return hits;
-	}
-	const size_t limit = size - (needleLen + 1);
+	const size_t limit = size - needleLen;
 	for (size_t i = 0; i <= limit; ++i) {
-		if (i > 0 && data[i - 1] != '\0') {
-			continue;
+		if (memcmp(data + i, needle, needleLen) == 0) {
+			hits.push_back(start + i);
 		}
-		if (memcmp(data + i, needle, needleLen) != 0) {
-			continue;
-		}
-		if (data[i + needleLen] != '\0') {
-			continue;
-		}
-		hits.push_back(start + i);
 	}
 	return hits;
 }

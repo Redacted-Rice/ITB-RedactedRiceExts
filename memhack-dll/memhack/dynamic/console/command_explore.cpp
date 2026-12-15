@@ -1,11 +1,13 @@
 #include "stdafx.h"
 #include "command_explore.h"
 #include "layout.h"
-#include "utils/discover_helpers.h"
+#include "console.h"
 #include "utils/invoke_helpers.h"
 #include "../exe_scan.h"
 #include "../invoke_error.h"
 #include "../xref_walk.h"
+#include "../../log.h"
+#include "../../process.h"
 #include "../../safememory.h"
 
 #include <cstring>
@@ -19,6 +21,10 @@ namespace {
 struct CallSite {
 	std::uint32_t siteRva;
 	std::uint32_t targetRva;
+};
+
+struct ExploreMatch {
+	std::uint32_t handlerRva = 0;
 };
 
 void collect_call_sites(const ExeImageInfo& exe, std::uint32_t beginRva, std::uint32_t endRva,
@@ -98,7 +104,7 @@ bool search_handler_from_ref(const ExeImageInfo& exe, std::uint32_t refRva, std:
 
 bool match_explore(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*strRva*/, std::uint32_t refRva,
 	void* result) {
-	auto* out = static_cast<utils::HandlerMatch*>(result);
+	auto* out = static_cast<ExploreMatch*>(result);
 	std::uint32_t handlerRva = 0;
 	if (!search_handler_from_ref(*ctx.exe, refRva, &handlerRva)) {
 		return false;
@@ -108,7 +114,17 @@ bool match_explore(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*s
 }
 
 bool discover(const ExeImageInfo& exe, std::uintptr_t& outHandlerFn, DiscoveryError& err, lua_State* L) {
-	return utils::discover_string_handler(exe, "explore", match_explore, outHandlerFn, err, L, "explore");
+	outHandlerFn = 0;
+	ExploreMatch match{};
+	if (!dynamic::xref_walk::walk_string_command(exe, "explore", match_explore, &match, err)) {
+		err.detail = std::string("explore ") + err.detail;
+		return false;
+	}
+	outHandlerFn = exe_rva_to_va(exe, match.handlerRva);
+	std::ostringstream detail;
+	detail << "handlerRva=0x" << std::hex << match.handlerRva;
+	log_discovered_command(L, "explore", detail.str());
+	return true;
 }
 
 } // namespace
@@ -124,7 +140,20 @@ void CommandExplore::reset() {
 }
 
 void CommandExplore::bind(dynamic::BindingReport& report, lua_State* L) {
-	utils::bind_single_handler(bound_, fn_, report, L, "console_explore", discover);
+	if (bound_) {
+		return;
+	}
+	ExeImageInfo image{};
+	if (!get_exe_image_info(image)) {
+		report.add_failure("console_explore", DiscoveryStage::Exe, "no_process");
+		return;
+	}
+	DiscoveryError err{};
+	if (!discover(image, fn_, err, L)) {
+		report.add_failure("console_explore", err.stage, err.code, err.detail);
+		return;
+	}
+	bound_ = true;
 }
 
 bool CommandExplore::is_bound() const {
@@ -132,7 +161,10 @@ bool CommandExplore::is_bound() const {
 }
 
 void CommandExplore::log_bound_sites(lua_State* L) const {
-	utils::log_bound_handler(L, bound_, fn_, "[ConsoleExplore] bound handler=");
+	if (!L || !bound_) {
+		return;
+	}
+	log(L, std::string("[ConsoleExplore] bound handler=") + std::to_string(fn_));
 }
 
 int CommandExplore::invoke(lua_State* L) {
