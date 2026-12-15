@@ -18,6 +18,8 @@ bool guarded_thiscall_3(void* fn, void* self, std::uint32_t arg0, std::uint32_t 
 
 bool guarded_fastcall_0(void* fn, void* self);
 
+bool guarded_fastcall_u8(void* fn, void* self, std::uint8_t* outRet);
+
 // One uint32 pushed; callee pops 4 (game "xp" and similar).
 bool guarded_stdcall_1(void* fn, std::uint32_t arg);
 
