@@ -6,7 +6,7 @@
 
 #include <string>
 
-namespace dynamic::lookup_resource_ptr {
+namespace lookup_resource_ptr {
 
 namespace {
 
@@ -57,4 +57,4 @@ void add_lua_functions(lua_State* L) {
 	lua_rawset(L, -3);
 }
 
-} // namespace dynamic::lookup_resource_ptr
+} // namespace lookup_resource_ptr
