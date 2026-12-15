@@ -1,7 +1,7 @@
 #ifndef DYNAMIC_COMMON_ACH_COMMAND_ANCHOR_H
 #define DYNAMIC_COMMON_ACH_COMMAND_ANCHOR_H
 
-#include "../../interfaces.h"
+#include "../../binding_status.h"
 
 #include <cstdint>
 
@@ -17,19 +17,14 @@ struct Anchor {
 	std::uintptr_t profileGetterFn = 0;
 };
 
-class AchCommandAnchor : public dynamic::AnchorBinding<Anchor> {
-public:
-	static AchCommandAnchor& instance();
+void reset();
 
-	void reset() override;
-	void bind(dynamic::BindingReport& report, lua_State* L = nullptr) override;
-	bool is_bound() const override;
-	void log_bound_sites(lua_State* L) const override;
-	Anchor get_anchor() override;
+void bind(dynamic::BindingReport& report, lua_State* L = nullptr);
 
-private:
-	AchCommandAnchor() = default;
-};
+bool is_bound();
+
+// Discover if needed, otherwise return the cached result.
+Anchor get_anchor();
 
 } // namespace dynamic::common::ach_command_anchor
 

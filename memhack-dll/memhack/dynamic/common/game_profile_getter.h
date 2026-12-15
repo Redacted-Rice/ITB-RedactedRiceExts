@@ -1,7 +1,7 @@
 #ifndef DYNAMIC_COMMON_GAME_PROFILE_GETTER_H
 #define DYNAMIC_COMMON_GAME_PROFILE_GETTER_H
 
-#include "../interfaces.h"
+#include "../binding_status.h"
 
 #include <cstdint>
 
@@ -11,21 +11,15 @@ struct lua_State;
 // and bind the C++ object
 namespace dynamic::common::game_profile_getter {
 
-class GameProfileGetter : public dynamic::Binding {
-public:
-	static GameProfileGetter& instance();
+void reset();
 
-	void reset() override;
-	void bind(dynamic::BindingReport& report, lua_State* L = nullptr) override;
-	bool is_bound() const override;
-	void log_bound_sites(lua_State* L) const override;
-	std::uintptr_t fn() const;
+void bind(dynamic::BindingReport& report, lua_State* L = nullptr);
 
-private:
-	GameProfileGetter() = default;
-	std::uintptr_t fnVa_ = 0;
-	bool bound_ = false;
-};
+bool is_bound();
+
+std::uintptr_t fn();
+
+void log_bound_sites(lua_State* L);
 
 } // namespace dynamic::common::game_profile_getter
 

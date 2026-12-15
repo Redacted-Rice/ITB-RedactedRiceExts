@@ -16,6 +16,13 @@ namespace lookup_resource_ptr {
 
 namespace {
 
+struct Context {
+	Sites sites{};
+	bool bound = false;
+};
+
+Context g_context{};
+
 constexpr size_t kInitScan = 0x600;
 
 // Tries to pull out the map storing all the resources from the code
@@ -47,14 +54,10 @@ bool map_context_ok(uintptr_t mapCtx) {
 }
 
 using ResourceLookupFn = void*(__thiscall*)(void* mapCtx);
-using StringCtorFromCstr = void(__thiscall*)(void* self, const char* cstr);
-
-constexpr std::size_t kMsStringStackBytes = 0x18;
 
 void* invoke_raw(uintptr_t lookupFn, uintptr_t mapCtx, const char* path) {
-	auto& stringCtor = dynamic::common::string_ctor::StringCtor::instance();
-	alignas(4) std::uint8_t strBuf[kMsStringStackBytes]{};
-	reinterpret_cast<StringCtorFromCstr>(stringCtor.fn())(strBuf, path);
+	alignas(4) std::uint8_t strBuf[dynamic::common::string_ctor::kStackBytes]{};
+	dynamic::common::string_ctor::from_cstr_bound(strBuf, path);
 	return reinterpret_cast<ResourceLookupFn>(lookupFn)(reinterpret_cast<void*>(mapCtx));
 }
 
@@ -94,13 +97,12 @@ void push_path_variants(const std::string& path, std::vector<std::string>& out) 
 
 // Tries to discover the address of all our needed stuff
 bool discover_sites(Sites& out, std::string& err) {
-	auto& nullAnchor = dynamic::common::null_resource_anchor::NullResourceAnchor::instance();
-	if (!nullAnchor.is_bound()) {
+	if (!dynamic::common::null_resource_anchor::is_bound()) {
 		discovery_fail(err, DiscoveryStage::Validate, "null_resource_anchor_not_bound");
 		return false;
 	}
 	const dynamic::common::null_resource_anchor::Anchor anchor =
-		nullAnchor.get_anchor();
+		dynamic::common::null_resource_anchor::get_anchor();
 	if (!anchor.ok) {
 		discovery_fail(err, DiscoveryStage::Validate, "null_resource_anchor_not_bound");
 		return false;
@@ -136,8 +138,7 @@ uintptr_t invoke_by_path(const char* path, uintptr_t lookupFn, uintptr_t mapCtx)
 		dynamic::set_invoke_error("missing_map_context");
 		return 0;
 	}
-	auto& stringCtor = dynamic::common::string_ctor::StringCtor::instance();
-	if (!stringCtor.is_bound() || !is_readable(stringCtor.fn(), 1)) {
+	if (!dynamic::common::string_ctor::is_bound() || !is_readable(dynamic::common::string_ctor::fn(), 1)) {
 		dynamic::set_invoke_error("bad_string_assign");
 		return 0;
 	}
@@ -162,21 +163,11 @@ uintptr_t invoke_by_path(const char* path, uintptr_t lookupFn, uintptr_t mapCtx)
 
 } // namespace
 
-LookupResourcePtr& LookupResourcePtr::instance() {
-	static LookupResourcePtr g_lookup;
-	return g_lookup;
-}
-
-void LookupResourcePtr::reset() {
-	sites_ = {};
-	bound_ = false;
-}
-
-void LookupResourcePtr::bind(dynamic::BindingReport& report, lua_State* /*L*/) {
-	if (bound_) {
+void bind(dynamic::BindingReport& report, lua_State* /*L*/) {
+	if (g_context.bound) {
 		return;
 	}
-	if (!dynamic::common::string_ctor::StringCtor::instance().is_bound()) {
+	if (!dynamic::common::string_ctor::is_bound()) {
 		report.add_failure("lookup_resource_ptr",
 			"not_bound: common string ctor was not bound");
 		return;
@@ -187,32 +178,32 @@ void LookupResourcePtr::bind(dynamic::BindingReport& report, lua_State* /*L*/) {
 		report.add_failure("lookup_resource_ptr", discoverErr);
 		return;
 	}
-	sites_ = sites;
-	bound_ = true;
+	g_context.sites = sites;
+	g_context.bound = true;
 }
 
-bool LookupResourcePtr::is_bound() const {
-	return bound_;
+bool is_bound() {
+	return g_context.bound;
 }
 
-const Sites* LookupResourcePtr::sites() const {
-	return bound_ ? &sites_ : nullptr;
+const Sites* bound_sites() {
+	return g_context.bound ? &g_context.sites : nullptr;
 }
 
-void LookupResourcePtr::log_bound_sites(lua_State* L) const {
-	const Sites* sites = this->sites();
+void log_bound_sites(lua_State* L) {
+	const Sites* sites = bound_sites();
 	if (!sites) {
 		return;
 	}
 	const std::string msg = std::string("[ResourceLookup] bound lookup=") + std::to_string(sites->lookupFn)
 		+ " init=" + std::to_string(sites->initAddr)
 		+ " map=" + std::to_string(sites->mapContext)
-		+ " assign=" + std::to_string(dynamic::common::string_ctor::StringCtor::instance().fn());
+		+ " assign=" + std::to_string(dynamic::common::string_ctor::fn());
 	log(L, msg);
 }
 
 uintptr_t by_path(lua_State* L, const char* path) {
-	const Sites* sites = LookupResourcePtr::instance().sites();
+	const Sites* sites = bound_sites();
 	if (!sites) {
 		dynamic::set_invoke_error("not_bound");
 		return 0;

@@ -1,29 +1,33 @@
 #ifndef DYNAMIC_COMMON_STRING_CTOR_H
 #define DYNAMIC_COMMON_STRING_CTOR_H
 
-#include "../interfaces.h"
+#include "../binding_status.h"
 
+#include <cstddef>
 #include <cstdint>
 
 struct lua_State;
 
 namespace dynamic::common::string_ctor {
 
-class StringCtor : public dynamic::Binding {
-public:
-	static StringCtor& instance();
+constexpr std::size_t kStackBytes = 0x18;
 
-	void reset() override;
-	void bind(dynamic::BindingReport& report, lua_State* L = nullptr) override;
-	bool is_bound() const override;
-	void log_bound_sites(lua_State* L) const override;
-	std::uintptr_t fn() const;
+void reset();
 
-private:
-	StringCtor() = default;
-	std::uintptr_t ctorFn_ = 0;
-	bool bound_ = false;
-};
+void bind(dynamic::BindingReport& report, lua_State* L = nullptr);
+
+bool is_bound();
+
+void log_bound_sites(lua_State* L);
+
+std::uintptr_t fn();
+
+void from_cstr(std::uintptr_t ctorFn, void* stackBuffer, const char* cstr);
+
+// Uses fn() from bind. Caller must ensure is_bound().
+void from_cstr_bound(void* stackBuffer, const char* cstr);
+
+void invoke_thiscall_1_with_cstr_on_stack(std::uintptr_t ctorFn, std::uintptr_t fn, void* self, const char* cstr);
 
 } // namespace dynamic::common::string_ctor
 

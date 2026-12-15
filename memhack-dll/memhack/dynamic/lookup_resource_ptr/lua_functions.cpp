@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "lua_functions.h"
 #include "resolve.h"
+#include "../bind.h"
 #include "../invoke_error.h"
 #include "../../log.h"
 
@@ -11,12 +12,12 @@ namespace lookup_resource_ptr {
 namespace {
 
 int lua_is_bound(lua_State* L) {
-	lua_pushboolean(L, LookupResourcePtr::instance().is_bound() ? 1 : 0);
+	lua_pushboolean(L, dynamic::is_lookup_resource_ptr_bound() ? 1 : 0);
 	return 1;
 }
 
 int lua_log_bindings(lua_State* L) {
-	LookupResourcePtr::instance().log_bound_sites(L);
+	log_bound_sites(L);
 	return 0;
 }
 
@@ -25,7 +26,7 @@ int lua_invoke(lua_State* L) {
 
 	const char* entry = "lookupResourcePtr";
 
-	if (!LookupResourcePtr::instance().is_bound()) {
+	if (!is_bound()) {
 		return dynamic::push_invoke_failure(
 			L, std::string("lookup.") + entry + ": not_bound; refusing native call (call dynamic:bind() first)");
 	}
