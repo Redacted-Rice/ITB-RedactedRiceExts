@@ -1,5 +1,5 @@
-#ifndef DYNAMIC_UTILS_H
-#define DYNAMIC_UTILS_H
+#ifndef LOOKUP_UTILS_H
+#define LOOKUP_UTILS_H
 
 #include <cstddef>
 #include <cstdint>
