@@ -46,10 +46,16 @@ bool map_context_ok(uintptr_t mapCtx) {
 	return mapCtx != 0 && is_readable(mapCtx, sizeof(uintptr_t));
 }
 
+using ResourceLookupFn = void*(__thiscall*)(void* mapCtx);
+using StringCtorFromCstr = void(__thiscall*)(void* self, const char* cstr);
+
+constexpr std::size_t kMsStringStackBytes = 0x18;
+
 void* invoke_raw(uintptr_t lookupFn, uintptr_t mapCtx, const char* path) {
 	auto& stringCtor = dynamic::common::string_ctor::StringCtor::instance();
-	return dynamic::common::string_ctor::call_thiscall_string_18(
-		lookupFn, reinterpret_cast<void*>(mapCtx), stringCtor.fn(), path);
+	alignas(4) std::uint8_t strBuf[kMsStringStackBytes]{};
+	reinterpret_cast<StringCtorFromCstr>(stringCtor.fn())(strBuf, path);
+	return reinterpret_cast<ResourceLookupFn>(lookupFn)(reinterpret_cast<void*>(mapCtx));
 }
 
 void* invoke_seh(uintptr_t lookupFn, uintptr_t mapCtx, const char* path) {
