@@ -11,7 +11,7 @@
 #include <sstream>
 #include <string>
 
-namespace dynamic::lookup_resource_ptr {
+namespace lookup_resource_ptr {
 
 namespace {
 
@@ -207,4 +207,4 @@ uintptr_t by_path(lua_State* L, const char* path) {
 	return 0;
 }
 
-} // namespace dynamic::lookup_resource_ptr
+} // namespace lookup_resource_ptr
