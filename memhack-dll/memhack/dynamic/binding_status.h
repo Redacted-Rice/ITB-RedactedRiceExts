@@ -6,7 +6,7 @@
 #include <vector>
 
 enum class DiscoveryStage {
-	Exe,
+	Image,
 	String,
 	Xref,
 	Disambiguate,
@@ -14,7 +14,7 @@ enum class DiscoveryStage {
 };
 
 struct DiscoveryError {
-	DiscoveryStage stage = DiscoveryStage::Exe;
+	DiscoveryStage stage = DiscoveryStage::Image;
 	const char* code = "unknown";
 	std::string detail;
 };
