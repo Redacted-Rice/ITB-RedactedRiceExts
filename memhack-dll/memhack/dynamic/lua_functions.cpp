@@ -1,12 +1,9 @@
 #include "stdafx.h"
 #include "lua_functions.h"
 #include "bind/bind.h"
-#include "default_patches.h"
-#include "internal/invoke/invoke_error.h"
 #include "modules/common/lua_functions.h"
 #include "modules/lookup_resource_ptr/lua_functions.h"
 #include "modules/squad_disabled_ends_game/lua_functions.h"
-#include "modules/reset_turn_count_label_enabled/lua_functions.h"
 #include "modules/get_profile/lua_functions.h"
 #include "modules/console/lua_functions.h"
 #include <string>
@@ -23,15 +20,6 @@ int lua_bind(lua_State* L) {
 	return 1;
 }
 
-int lua_apply_default_patches(lua_State* L) {
-	std::string err;
-	if (!dynamic::default_patches::apply(err)) {
-		return dynamic::push_invoke_failure(L, err);
-	}
-	lua_pushboolean(L, 1);
-	return 1;
-}
-
 } // namespace
 
 void add_dynamic_functions(lua_State* L) {
@@ -39,14 +27,9 @@ void add_dynamic_functions(lua_State* L) {
 	lua_pushcfunction(L, lua_bind);
 	lua_rawset(L, -3);
 
-	lua_pushstring(L, "applyDefaultPatches");
-	lua_pushcfunction(L, lua_apply_default_patches);
-	lua_rawset(L, -3);
-
 	dynamic::common::add_lua_functions(L);
 	dynamic::get_profile::add_lua_functions(L);
 	dynamic::lookup_resource_ptr::add_lua_functions(L);
 	dynamic::squad_disabled_ends_game::add_lua_functions(L);
-	dynamic::reset_turn_count_label_enabled::add_lua_functions(L);
 	dynamic::console::add_lua_functions(L);
 }

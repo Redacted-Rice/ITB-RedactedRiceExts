@@ -116,10 +116,6 @@ function memhack:init(mockDll)
 	local ok, bindErr = self:bindDynamic()
 	if ok then
 		logger.logInfo(SUBMODULE, "Dynamic bind completed")
-		local patchOk, patchErr = self.dll.dynamic.applyDefaultPatches()
-		if not patchOk and patchErr then
-			logger.logError(SUBMODULE, "applyDefaultPatches: %s", tostring(patchErr))
-		end
 	elseif bindErr then
 		logger.logError(SUBMODULE, "Dynamic bind failed: \n%s", bindErr)
 	else
