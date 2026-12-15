@@ -12,6 +12,7 @@
 #include "command_kill.h"
 #include "command_instantwin.h"
 #include "command_timetravel.h"
+#include "command_secret.h"
 #include "lua_entry.h"
 
 namespace dynamic::console {
@@ -76,6 +77,10 @@ int lua_time_travel(lua_State* L) {
 	return command_timetravel::CommandTimeTravel::instance().invoke(L);
 }
 
+int lua_secret(lua_State* L) {
+	return command_secret::CommandSecret::instance().invoke(L);
+}
+
 void set_fn(lua_State* L, const char* name, lua_CFunction fn) {
 	lua_pushstring(L, name);
 	lua_pushcfunction(L, fn);
@@ -101,6 +106,7 @@ void add_lua_functions(lua_State* L) {
 	set_fn(L, "kill", lua_kill);
 	set_fn(L, "instantWin", lua_instant_win);
 	set_fn(L, "timeTravel", lua_time_travel);
+	set_fn(L, "secret", lua_secret);
 
 	lua_setfield(L, -2, "console");
 }
