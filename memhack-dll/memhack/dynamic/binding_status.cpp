@@ -11,7 +11,7 @@ void discovery_error_set(DiscoveryError& err, DiscoveryStage stage, const char* 
 
 const char* discovery_stage_name(DiscoveryStage stage) {
 	switch (stage) {
-	case DiscoveryStage::Exe: return "exe";
+	case DiscoveryStage::Image: return "image";
 	case DiscoveryStage::String: return "string";
 	case DiscoveryStage::Xref: return "xref";
 	case DiscoveryStage::Disambiguate: return "disambiguate";
