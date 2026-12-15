@@ -9,6 +9,7 @@
 #include "modules/reset_turn_count_label_enabled/lua_functions.h"
 #include "modules/get_profile/lua_functions.h"
 #include "modules/console/lua_functions.h"
+#include "../lua_helpers.h"
 #include <string>
 
 namespace {
@@ -35,13 +36,8 @@ int lua_apply_default_patches(lua_State* L) {
 } // namespace
 
 void add_dynamic_functions(lua_State* L) {
-	lua_pushstring(L, "bind");
-	lua_pushcfunction(L, lua_bind);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "applyDefaultPatches");
-	lua_pushcfunction(L, lua_apply_default_patches);
-	lua_rawset(L, -3);
+	lua_rawset_cfunction(L, "bind", lua_bind);
+	lua_rawset_cfunction(L, "applyDefaultPatches", lua_apply_default_patches);
 
 	dynamic::common::add_lua_functions(L);
 	dynamic::get_profile::add_lua_functions(L);

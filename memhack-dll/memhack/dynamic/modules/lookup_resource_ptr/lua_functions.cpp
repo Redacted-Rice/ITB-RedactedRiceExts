@@ -3,22 +3,13 @@
 #include "resolve.h"
 #include "../../internal/invoke/invoke_error.h"
 #include "../../../log.h"
+#include "../../../lua_helpers.h"
 
 #include <string>
 
 namespace dynamic::lookup_resource_ptr {
 
 namespace {
-
-int lua_is_bound(lua_State* L) {
-	lua_pushboolean(L, LookupResourcePtr::instance().is_bound() ? 1 : 0);
-	return 1;
-}
-
-int lua_log_bindings(lua_State* L) {
-	LookupResourcePtr::instance().log_bound_sites(L);
-	return 0;
-}
 
 int lua_invoke(lua_State* L) {
 	const char* path = luaL_checkstring(L, 1);
@@ -44,17 +35,9 @@ int lua_invoke(lua_State* L) {
 } // namespace
 
 void add_lua_functions(lua_State* L) {
-	lua_pushstring(L, "logLookupResourcePtrBindings");
-	lua_pushcfunction(L, lua_log_bindings);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "isLookupResourcePtrBound");
-	lua_pushcfunction(L, lua_is_bound);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "lookupResourcePtr");
-	lua_pushcfunction(L, lua_invoke);
-	lua_rawset(L, -3);
+	lua_rawset_cfunction(L, "logLookupResourcePtrBindings", lua_singleton_log_bindings<LookupResourcePtr>);
+	lua_rawset_cfunction(L, "isLookupResourcePtrBound", lua_singleton_is_bound<LookupResourcePtr>);
+	lua_rawset_cfunction(L, "lookupResourcePtr", lua_invoke);
 }
 
 } // namespace dynamic::lookup_resource_ptr
