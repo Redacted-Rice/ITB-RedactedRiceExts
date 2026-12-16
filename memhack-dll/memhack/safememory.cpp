@@ -78,7 +78,15 @@ struct AccessEval {
 	std::string denialDetail;
 };
 
-constexpr DWORD kReadProtect = PAGE_READWRITE | PAGE_READONLY | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE;
+constexpr DWORD kReadProtect = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ
+                               | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+
+constexpr const char* kReadProtectNeedle =
+	"READONLY|READWRITE|WRITECOPY|EXECUTE_READ|EXECUTE_READWRITE|EXECUTE_WRITECOPY";
+
+bool mbi_allows_read(DWORD protect) {
+	return (protect & kReadProtect) != 0;
+}
 
 AccessEval evaluate_access(void* addr, size_t size, bool write) {
 	AccessEval out{};
@@ -122,10 +130,10 @@ AccessEval evaluate_access(void* addr, size_t size, bool write) {
 			out.denialDetail = std::string("protect=") + mbi_protect_name(mbi.Protect) + " (need READWRITE)";
 			return out;
 		}
-	} else if ((mbi.Protect & kReadProtect) == 0) {
+	} else if (!mbi_allows_read(mbi.Protect)) {
 		out.denialCode = "check3_no_read_permission";
-		out.denialDetail = std::string("protect=") + mbi_protect_name(mbi.Protect) +
-		                   " (need READONLY|READWRITE|EXECUTE_READ|EXECUTE_READWRITE)";
+		out.denialDetail = std::string("protect=") + mbi_protect_name(mbi.Protect) + " (need " +
+		                   kReadProtectNeedle + ")";
 		return out;
 	}
 
@@ -172,11 +180,10 @@ std::string check3_read_or_write_status(const MEMORY_BASIC_INFORMATION& mbi, boo
 		}
 		return std::string("FAIL(") + mbi_protect_name(mbi.Protect) + ", need PAGE_READWRITE)";
 	}
-	if ((mbi.Protect & kReadProtect) != 0) {
+	if (mbi_allows_read(mbi.Protect)) {
 		return "ok";
 	}
-	return std::string("FAIL(") + mbi_protect_name(mbi.Protect) +
-	       ", need READONLY|READWRITE|EXECUTE_READ|EXECUTE_READWRITE)";
+	return std::string("FAIL(") + mbi_protect_name(mbi.Protect) + ", need " + kReadProtectNeedle + ")";
 }
 
 std::string check4_bytes_in_region_status(const MEMORY_BASIC_INFORMATION& mbi, void* addr, size_t size) {
@@ -215,9 +222,8 @@ std::string format_four_checks(const MEMORY_BASIC_INFORMATION& mbi, void* addr, 
         // Check access permissions (write or read-only)
         if (write) {
             return (mbi.Protect & PAGE_READWRITE) != 0;
-        } else {
-            return (mbi.Protect & (PAGE_READWRITE | PAGE_READONLY | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE)) != 0;
         }
+        return mbi_allows_read(mbi.Protect);
     }
 
     bool is_access_allowed(void* addr, size_t size, bool write) {
