@@ -21,7 +21,6 @@ constexpr const char* kNoLimitNeedle = "no_limit";
 constexpr std::size_t kMainLoopScan = 0x200;
 constexpr std::size_t kExpectedAppMemOpsMin = 2;
 constexpr std::size_t kExpectedAppMemOpsMax = 4;
-constexpr std::uint32_t kOffAppGamePtr = 0x18;
 
 struct Sites {
 	std::uint32_t appSingletonRva = 0;
@@ -235,34 +234,6 @@ std::size_t count_abs_mem_op_refs(const ExeImageInfo& exe, const std::unordered_
 	return count;
 }
 
-// Bind time check only: slot holds a plausible App* with readable Game* field.
-// Do not require hangar here that is not ready/needed during mod init
-bool runtime_slot_looks_like_app(std::uintptr_t slotVa, std::string& why) {
-	why.clear();
-	if (!SafeMemory::is_access_allowed(reinterpret_cast<void*>(slotVa), sizeof(std::uint32_t), false)) {
-		why = "slot_unreadable";
-		return false;
-	}
-	std::uint32_t app = 0;
-	std::memcpy(&app, reinterpret_cast<const void*>(slotVa), sizeof(app));
-	if (app < 0x10000) {
-		why = "app_null";
-		return false;
-	}
-	if (!SafeMemory::is_access_allowed(reinterpret_cast<void*>(static_cast<std::uintptr_t>(app)), 0x20, false)) {
-		why = "app_unreadable";
-		return false;
-	}
-	const std::uintptr_t gameSlot = static_cast<std::uintptr_t>(app) + kOffAppGamePtr;
-	if (!SafeMemory::is_access_allowed(reinterpret_cast<void*>(gameSlot), sizeof(std::uint32_t), false)) {
-		why = "game_slot_unreadable";
-		return false;
-	}
-	// Game* may still be null during very early init - accept readable slot either way.
-	why = "ok";
-	return true;
-}
-
 bool intersect_unique_fn(const ExeImageInfo& exe, std::uintptr_t& outFnVa, DiscoveryError& err, lua_State* L) {
 	std::vector<std::uintptr_t> running{};
 	std::vector<std::uintptr_t> noLimit{};
@@ -345,16 +316,11 @@ bool discover_app_sites(const ExeImageInfo& exe, DiscoveryError& err, lua_State*
 	candLog << "[GetApp] candidates:";
 	for (std::uint32_t slotVa : slots) {
 		const std::size_t refs = count_abs_mem_op_refs(exe, relocRvas, slotVa);
-		std::string why;
-		const bool ok = runtime_slot_looks_like_app(slotVa, why);
-		char buf[160];
-		std::snprintf(buf, sizeof(buf), " {slotRva=0x%X refs=%u validate=%s}", exe_va_to_rva(exe, slotVa),
-			static_cast<unsigned>(refs), why.c_str());
+		char buf[96];
+		std::snprintf(buf, sizeof(buf), " {slotRva=0x%X refs=%u}", exe_va_to_rva(exe, slotVa),
+			static_cast<unsigned>(refs));
 		candLog << buf;
 		if (refs < kExpectedAppMemOpsMin || refs > kExpectedAppMemOpsMax) {
-			continue;
-		}
-		if (!ok) {
 			continue;
 		}
 		matched.push_back(slotVa);
