@@ -10,19 +10,49 @@ static bool READ_WRITE = true;
 
 
 // Misc memory functions
-int get_userdata_addr(lua_State * L) {
-	luaL_checktype(L, 1, LUA_TUSERDATA);
-	void*** userdata = (void***)lua_touserdata(L, 1);
-	
-	if (userdata == NULL) {
+std::uintptr_t userdata_addr_at(lua_State* L, int index) {
+	luaL_checktype(L, index, LUA_TUSERDATA);
+	void*** userdata = reinterpret_cast<void***>(lua_touserdata(L, index));
+	if (userdata == nullptr) {
 		luaL_error(L, "invalid userdata");
-		
 	}
-	
-	size_t addr = (size_t)userdata[0][2];
-	lua_pushinteger(L, addr);
+	return static_cast<std::uintptr_t>(reinterpret_cast<size_t>(userdata[0][2]));
+}
+
+std::uintptr_t userdata_addr_from_global(lua_State* L, const char* globalName) {
+	if (!globalName || globalName[0] == '\0') {
+		return 0;
+	}
+	lua_getglobal(L, globalName);
+	if (!lua_isuserdata(L, -1)) {
+		lua_pop(L, 1);
+		return 0;
+	}
+	void*** userdata = reinterpret_cast<void***>(lua_touserdata(L, -1));
+	lua_pop(L, 1);
+	if (userdata == nullptr || userdata[0] == nullptr) {
+		return 0;
+	}
+	return static_cast<std::uintptr_t>(reinterpret_cast<size_t>(userdata[0][2]));
+}
+
+int get_userdata_addr(lua_State* L) {
+	const std::uintptr_t addr = userdata_addr_at(L, 1);
+	lua_pushinteger(L, static_cast<lua_Integer>(addr));
 	return 1;
-	
+}
+
+// Overwrite the pointer inside a luabind instance (userdata[0][2]).
+// This allows use to retarget things like Pawn lua objects
+int set_userdata_addr(lua_State* L) {
+	luaL_checktype(L, 1, LUA_TUSERDATA);
+	const std::uintptr_t addr = static_cast<std::uintptr_t>(luaL_checkinteger(L, 2));
+	void*** userdata = reinterpret_cast<void***>(lua_touserdata(L, 1));
+	if (userdata == nullptr || userdata[0] == nullptr) {
+		luaL_error(L, "invalid userdata");
+	}
+	userdata[0][2] = reinterpret_cast<void*>(static_cast<size_t>(addr));
+	return 0;
 }
 
 // Optional second argument: allocation size in bytes including the null terminator
@@ -386,110 +416,32 @@ void add_memory_functions(lua_State* L) {
 		luaL_error(L, "add_memory_functions failed: parent table does not exist");
 	}
 
-	lua_pushstring(L, "MAX_NULL_TERM_STRING_LENGTH");
-	lua_pushinteger(L, MAX_NULL_TERM_STRING_LENGTH);
-	lua_rawset(L, -3);
+	lua_rawset_integer(L, "MAX_NULL_TERM_STRING_LENGTH", MAX_NULL_TERM_STRING_LENGTH);
+	lua_rawset_integer(L, "STRING_BUFFER_SEGMENT_SIZE", (lua_Integer)STRING_BUFFER_SEGMENT_SIZE);
+	lua_rawset_integer(L, "MAX_BYTE_ARRAY_LENGTH", MAX_BYTE_ARRAY_LENGTH);
 
-	lua_pushstring(L, "STRING_BUFFER_SEGMENT_SIZE");
-	lua_pushinteger(L, (lua_Integer)STRING_BUFFER_SEGMENT_SIZE);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "MAX_BYTE_ARRAY_LENGTH");
-	lua_pushinteger(L, MAX_BYTE_ARRAY_LENGTH);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "getUserdataAddr");
-	lua_pushcfunction(L, get_userdata_addr);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "allocNullTermString");
-	lua_pushcfunction(L, alloc_null_term_string);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "freeNullTermString");
-	lua_pushcfunction(L, free_null_term_string);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "allocByteArray");
-	lua_pushcfunction(L, alloc_byte_array);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "freeByteArray");
-	lua_pushcfunction(L, free_byte_array);
-	lua_rawset(L, -3);
-
-	// Read functions
-	lua_pushstring(L, "readInt");
-	lua_pushcfunction(L, read_int);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "readBool");
-	lua_pushcfunction(L, read_bool);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "readDouble");
-	lua_pushcfunction(L, read_double);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "readFloat");
-	lua_pushcfunction(L, read_float);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "readByte");
-	lua_pushcfunction(L, read_byte);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "readNullTermString");
-	lua_pushcfunction(L, read_null_term_string);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "readPointer");
-	lua_pushcfunction(L, read_pointer);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "readByteArray");
-	lua_pushcfunction(L, read_byte_array);
-	lua_rawset(L, -3);
-
-	// Write functions
-	lua_pushstring(L, "writeInt");
-	lua_pushcfunction(L, write_int);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "writeBool");
-	lua_pushcfunction(L, write_bool);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "writeDouble");
-	lua_pushcfunction(L, write_double);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "writeFloat");
-	lua_pushcfunction(L, write_float);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "writeByte");
-	lua_pushcfunction(L, write_byte);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "writeNullTermString");
-	lua_pushcfunction(L, write_null_term_string);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "writePointer");
-	lua_pushcfunction(L, write_pointer);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "writeByteArray");
-	lua_pushcfunction(L, write_byte_array);
-	lua_rawset(L, -3);
-
-	// Safe memory functions
-	lua_pushstring(L, "isAccessAllowed");
-	lua_pushcfunction(L, safe_is_access_allowed);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "getAccessibleSize");
-	lua_pushcfunction(L, safe_get_accessible_size);
-	lua_rawset(L, -3);
+	lua_rawset_cfunction(L, "getUserdataAddr", get_userdata_addr);
+	lua_rawset_cfunction(L, "setUserdataAddr", set_userdata_addr);
+	lua_rawset_cfunction(L, "allocNullTermString", alloc_null_term_string);
+	lua_rawset_cfunction(L, "freeNullTermString", free_null_term_string);
+	lua_rawset_cfunction(L, "allocByteArray", alloc_byte_array);
+	lua_rawset_cfunction(L, "freeByteArray", free_byte_array);
+	lua_rawset_cfunction(L, "readInt", read_int);
+	lua_rawset_cfunction(L, "readBool", read_bool);
+	lua_rawset_cfunction(L, "readDouble", read_double);
+	lua_rawset_cfunction(L, "readFloat", read_float);
+	lua_rawset_cfunction(L, "readByte", read_byte);
+	lua_rawset_cfunction(L, "readNullTermString", read_null_term_string);
+	lua_rawset_cfunction(L, "readPointer", read_pointer);
+	lua_rawset_cfunction(L, "readByteArray", read_byte_array);
+	lua_rawset_cfunction(L, "writeInt", write_int);
+	lua_rawset_cfunction(L, "writeBool", write_bool);
+	lua_rawset_cfunction(L, "writeDouble", write_double);
+	lua_rawset_cfunction(L, "writeFloat", write_float);
+	lua_rawset_cfunction(L, "writeByte", write_byte);
+	lua_rawset_cfunction(L, "writeNullTermString", write_null_term_string);
+	lua_rawset_cfunction(L, "writePointer", write_pointer);
+	lua_rawset_cfunction(L, "writeByteArray", write_byte_array);
+	lua_rawset_cfunction(L, "isAccessAllowed", safe_is_access_allowed);
+	lua_rawset_cfunction(L, "getAccessibleSize", safe_get_accessible_size);
 }

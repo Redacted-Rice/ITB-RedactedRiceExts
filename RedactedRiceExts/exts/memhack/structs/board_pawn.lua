@@ -8,6 +8,7 @@ local MemhackBoardPawn = memhack.structManager:define("BoardPawn", {
 
 	-- Pointer to pilot data at 0x980 (use setPilotPtr to repoint, e.g. assembly-line wreck)
 	pilot = { offset = 0x980, type = "pointer", subType = "Pilot" },
+	killCount = { offset = 0x98C, type = "int" },
 
 	-- GetMoveSpeed returns 0 if its <= 0 but I need it to return negative values for mechFORGE
 	-- so I include the direct memory access here as well

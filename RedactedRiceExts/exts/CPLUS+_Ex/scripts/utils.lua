@@ -230,13 +230,6 @@ function utils.isInclusionSkill(skillType)
 	return skillType == "inclusion"
 end
 
-utils.ADVANCED_PILOTS = {
-	"Pilot_Arrogant",
-	"Pilot_Caretaker",
-	"Pilot_Chemical",
-	"Pilot_Delusional",
-}
-
 utils.DEFAULT_PILOT_PORTRAIT_SCALE = 2
 local pilotPortraitCache = {}
 
@@ -361,7 +354,7 @@ function utils.getPilotPortraitPath(pilotId)
 		return "img/portraits/" .. portrait .. ".png"
 	end
 
-	local advanced = list_contains(utils.ADVANCED_PILOTS, pilotId)
+	local advanced = memhack.helpers.isAdvancedPilot(pilotId)
 	local prefix = advanced and "img/advanced/portraits/pilots/" or "img/portraits/pilots/"
 	return prefix .. pilotId .. ".png"
 end

@@ -10,6 +10,7 @@ memhack.DEBUG = {
 	HOOKS = false,    -- hooks module
 	STRUCTS = false,  -- struct operations (saveVal writes)
 	STATE_TRACKER = false, -- state_tracker module
+	DEPLOY_ZONE_TRACKER = false, -- deploy_zone_tracker module
 	SCANNER = false, -- scanner operations (very verbose)
 	SKILL_CORE_SYNC = false, -- skill core bonus syncing
 }
@@ -29,6 +30,7 @@ local SUBMODULE = logger.register("Memhack", "Core", memhack.DEBUG.ENABLED)
 
 local stateTracker = nil
 local upgradeMenuTracker = nil
+local deployZoneTracker = nil
 
 function memhack:init(mockDll)
 	-- Allow injecting a mock DLL for testing
@@ -62,12 +64,15 @@ function memhack:init(mockDll)
 	-- init.lua file
 	self.structManager = require(path.."utils/struct_manager/init")
 	self.structs = self.structManager:init(self.dll)
+	self.helpers = require(path.."utils/helpers")
 
 	-- Load all the structs
 	require(path.."structs/itb_string")
 	require(path.."structs/vector")
+	require(path.."structs/int_vector")
 	require(path.."structs/core_list")
 	require(path.."structs/point")
+	require(path.."structs/point_vector")
 
 	-- Pilot-related structs (order matters - dependencies must be loaded first)
 	require(path.."structs/pilot_lvl_up_skill")
@@ -81,8 +86,14 @@ function memhack:init(mockDll)
 	require(path.."structs/unknown_obj_1")
 	require(path.."structs/board_player")
 	require(path.."structs/board_pawn")
-	require(path.."structs/game_map")
+	require(path.."structs/game_strategy_map")
+	require(path.."structs/gameplay_console")
+	require(path.."structs/hangar_ui")
+	require(path.."structs/main_menu")
+	require(path.."structs/profile")
 	require(path.."structs/board")
+	require(path.."structs/game_map")
+	require(path.."structs/app")
 
 	-- Load added functions to existing game classes
 	require(path.."appended_fns/board")
@@ -94,17 +105,54 @@ function memhack:init(mockDll)
 	self._subobjects.stateTracker = require(path.."scripts/state_tracker")
 	self._subobjects.skillCoreSync = require(path.."scripts/skill_core_sync")
 	self._subobjects.upgradeMenuTracker = require(path.."scripts/upgrade_menu_tracker")
-	self.stateTracker = self._subobjects.stateTracker
-	self.skillCoreSync = self._subobjects.skillCoreSync
+	self._subobjects.deployZoneTracker = require(path.."scripts/deploy_zone_tracker")
+
+	self:exposeAPI()
 
 	stateTracker = self._subobjects.stateTracker
 	upgradeMenuTracker = self._subobjects.upgradeMenuTracker
+	deployZoneTracker = self._subobjects.deployZoneTracker
 
 	self._subobjects.stateTracker:wrapHooksToUpdateStateTrackers()
 	self._subobjects.skillCoreSync:init()
 
+	local ok, bindErr = self:bindDynamic()
+	if ok then
+		logger.logInfo(SUBMODULE, "Dynamic bind completed")
+		local patchOk, patchErr = self.dll.dynamic.applyDefaultPatches()
+		if not patchOk and patchErr then
+			logger.logError(SUBMODULE, "applyDefaultPatches: %s", tostring(patchErr))
+		end
+	elseif bindErr then
+		logger.logError(SUBMODULE, "Dynamic bind failed: \n%s", bindErr)
+	else
+		logger.logError(SUBMODULE, "Dynamic bind at init failed for unknown reasons")
+	end
+
 	-- Register events
 	self:addEvents()
+end
+
+function memhack:bindDynamic()
+	local ok, bindErr = self.dll.dynamic.bind()
+
+	-- Set the null resource cache now that its bound. It lazy inits on first need
+	memhack.structs.Pilot._resetNullResourceCache()
+	return ok, bindErr
+end
+
+-- TODO: Later expose apis instead of subobjects
+function memhack:exposeAPI()
+	self.hooks = self._subobjects.hooks
+	self.stateTracker = self._subobjects.stateTracker
+	self.skillCoreSync = self._subobjects.skillCoreSync
+	self.deployZoneTracker = self._subobjects.deployZoneTracker
+
+	function self.tryGetApp(...) return self.structs.App.tryGet(...) end
+	function self.tryGetGame(...) return self.structs.GameMap.tryGet(...) end
+	function self.tryGetMainMenu(...) return self.structs.MainMenu.tryGet(...) end
+	function self.tryGetHangarUi(...) return self.structs.HangarUi.tryGet(...) end
+	function self.tryGetActiveProfile(...) return self.structs.Profile.tryGetActive(...) end
 end
 
 function memhack:load()
@@ -144,4 +192,22 @@ function memhack:addEvents()
 		stateTracker:cleanupStaleTrackers()
 		upgradeMenuTracker:_reset()
 	end)
+
+	-- Other miscellaneous events we need
+	modApi.events.onPawnSelectedForDeployment:subscribe(function(pawnId)
+		deployZoneTracker:_recalculate(pawnId)
+	end)
+
+	modApi.events.onPawnUnselectedForDeployment:subscribe(function()
+		deployZoneTracker:_recalculate()
+	end)
+
+	modApi.events.onDeploymentPhaseStart:subscribe(function()
+		deployZoneTracker:_reset()
+	end)
+
+	modApi.events.onDeploymentPhaseEnd:subscribe(function()
+		deployZoneTracker:_reset()
+	end)
+
 end

@@ -33,6 +33,27 @@ local function onGameClassInitialized(GameClass)
 		obj:setReputation(obj:getReputation() + amount)
 	end
 
+	GameClass.GetCores = function(self)
+		return self:GetMemhackObj():getCores()
+	end
+
+	GameClass.SetCores = function(self, cores)
+		if type(cores) ~= "number" then
+			logger.logError(SUBMODULE, "Cores must be a number, got %s", type(cores))
+			return
+		end
+		self:GetMemhackObj():setCores(cores)
+	end
+
+	GameClass.AddCores = function(self, amount)
+		if type(amount) ~= "number" then
+			logger.logError(SUBMODULE, "Amount must be a number, got %s", type(amount))
+			return
+		end
+		local obj = self:GetMemhackObj()
+		obj:setCores(obj:getCores() + amount)
+	end
+
 	-- Upper case to align with BoardPawn conventions
 	GameClass.GetGridPower = function(self)
 		local gridPower = self:GetMemhackObj():getGridPower()
@@ -57,51 +78,64 @@ local function onGameClassInitialized(GameClass)
 		obj:setGridPower(obj:getGridPower() + amount)
 	end
 
-	--[[
-	Unfortunately steam has different offsets. This is unlikely to work for steam version
-	so for now removing it. Long term I hope to find a way to support both versions. It
-	may just be different offsets for each version.
-
-	From pointer scanning with cheat engine, I am fairly confident this is not in the
-	GameMap object unfortunately so I think it will need to be an offset from base.
-
-	-- This was found by identifying the memory using cheat engine then searching
-	-- (via pointer scan for this address) for stable references in Breach.exe and repeating
-	-- until I found the chain that doesn't change
-	-- There may be some other interesting pointers or values stored here as well
-	-- but this doesn't seem to be part of GameMap interestingly and is static -
-	-- it doesn't change address per run (but obviously is cleared/reset on load/new game)
-	GameClass._getScoreAddr = function(self)
-		local exeBase = memhack.dll.process.getExeBase()
-		local intermediateAddr = memhack.dll.memory.readPointer(exeBase + 0x4D19E0)
-		local gameStateStructAddr = memhack.dll.memory.readPointer(intermediateAddr + 0x20)
-		return gameStateStructAddr + 0x148
+	-- Tries to get the active profile from dynamic DLL
+	-- can fail in which case it will return nil
+	GameClass.TryGetActiveProfile = function(self)
+		local addr = memhack.dll.dynamic.getActiveProfile()
+		if not addr then
+			return nil
+		end
+		-- Just create each time instead of caching since this
+		-- can change without restarting the game
+		return memhack.structs.Profile.new(addr, true)
 	end
 
-	-- Doesn't need to be a part of game but it fits logically there
-	GameClass.GetScore = function(self)
-		local score = memhack.dll.memory.readInt(getScoreAddr())
-		return score
+	-- Tries to get the score for the game using the active profile
+	-- can fail (return nil) if the active profile is not found/
+	-- the dynamic DLL bound failed
+	GameClass.TryGetScore = function(self)
+		local profile = self:TryGetActiveProfile()
+		if not profile then
+			return nil
+		end
+		return profile:getScore()
 	end
 
-	GameClass.SetScore = function(self, score)
+	-- Tries to get the score for the game using the active profile
+	-- can fail (returns false) if the active profile is not found/
+	-- the dynamic DLL bound failed
+	-- Returns true on success, false on failure
+	GameClass.TrySetScore = function(self, score)
 		if type(score) ~= "number" then
 			logger.logError(SUBMODULE, "score must be a number, got %s", type(score))
-			return
+			return false
 		end
-		memhack.dll.memory.writeInt(getScoreAddr(), score)
+		local profile = self:TryGetActiveProfile()
+		if not profile then
+			logger.logError(SUBMODULE, "SetScore failed: no active profile")
+			return false
+		end
+		profile:setScore(score)
+		return true
 	end
 
-	-- Convenience function to add/subtract score
-	GameClass.AddScore = function(self, amount)
+	-- Tries to add the score for the game using the active profile
+	-- can fail (returns false) if the active profile is not found/
+	-- the dynamic DLL bound failed
+	-- Returns true on success, false on failure
+	GameClass.TryAddScore = function(self, amount)
 		if type(amount) ~= "number" then
 			logger.logError(SUBMODULE, "Amount must be a number, got %s", type(amount))
-			return
+			return false
 		end
-		local current = self:GetScore()
-		self:SetScore(current + amount)
+		local profile = self:TryGetActiveProfile()
+		if not profile then
+			logger.logError(SUBMODULE, "AddScore failed: no active profile")
+			return false
+		end
+		profile:setScore(profile:getScore() + amount)
+		return true
 	end
-	]]--
 
 	-- Gets the memhack storage struct which can be used to read the
 	-- current pilots and weapons in storage. Write is not currently
@@ -205,6 +239,43 @@ local function onGameClassInitialized(GameClass)
 		return self:GetUpgradeSelectedPawnId()
 	end
 
+	-- Number of turn resets remaining
+	GameClass.GetTurnResetsRemaining = function(self)
+		local boardPlayer = self:GetMemhackObj():getBoardPlayer()
+		if not boardPlayer then
+			return nil
+		end
+		return boardPlayer:getTurnResetsRemaining()
+	end
+
+	GameClass.SetTurnResetsRemaining = function(self, count)
+		if type(count) ~= "number" then
+			logger.logError(SUBMODULE, "TurnResetsRemaining must be a number, got %s", type(count))
+			return false
+		end
+		local boardPlayer = self:GetMemhackObj():getBoardPlayer()
+		if not boardPlayer then
+			logger.logError(SUBMODULE, "SetTurnResetsRemaining: BoardPlayer is not available")
+			return false
+		end
+		boardPlayer:setTurnResetsRemaining(count)
+		return true
+	end
+
+	GameClass.AddTurnResetsRemaining = function(self, amount)
+		if type(amount) ~= "number" then
+			logger.logError(SUBMODULE, "Amount must be a number, got %s", type(amount))
+			return false
+		end
+		local boardPlayer = self:GetMemhackObj():getBoardPlayer()
+		if not boardPlayer then
+			logger.logError(SUBMODULE, "AddTurnResetsRemaining: BoardPlayer is not available")
+			return false
+		end
+		boardPlayer:setTurnResetsRemaining(boardPlayer:getTurnResetsRemaining() + amount)
+		return true
+	end
+
 	-- In mission selected pawn
 	GameClass.GetSelectedPawn = function(self)
 		local boardPlayer = self:GetMemhackObj():getBoardPlayer()
@@ -221,6 +292,39 @@ local function onGameClassInitialized(GameClass)
 
 		-- Convert it to a vanilla pawn for API consistency
 		return memPawn:toVanilla()
+	end
+
+	-- Gets the current shown deployment zone. Resets on pawn select/deselect
+	GameClass.GetDeploymentZone = function(self)
+		local boardPlayer = self:GetMemhackObj():getBoardPlayer()
+		if not boardPlayer then
+			return {}
+		end
+		local vec = boardPlayer:getDeployPoints()
+		if not vec then
+			return {}
+		end
+		local memPoints = vec:getAll()
+		local points = {}
+		for i, memPoint in ipairs(memPoints) do
+			points[i] = memPoint:get()
+		end
+		return points
+	end
+
+	-- Sets the current shown deployment zone. Resets on pawn select/deselect.
+	-- Empty tables clear the displayed zone
+	GameClass.SetDeploymentZone = function(self, points)
+		if type(points) ~= "table" then
+			logger.logError(SUBMODULE, "SetDeploymentZone: expected point list")
+			return false
+		end
+		local boardPlayer = self:GetMemhackObj():getBoardPlayer()
+		if not boardPlayer then
+			logger.logError(SUBMODULE, "SetDeploymentZone: BoardPlayer is not available")
+			return false
+		end
+		return boardPlayer:getDeployPoints():setListResizingIfNeeded(points)
 	end
 
 	GameClass.SetSelectedPawn = function(self, pawn)

@@ -50,6 +50,11 @@ end
 
 -- TODO: consider adding a max length for name - 14 for this
 local Pilot = memhack.structManager:define("Pilot", {
+	-- Engine resource cache node pointers (not SDL surfaces)
+	portraitBase = { offset = 0x4, type = "pointer" },
+	portraitDamaged = { offset = 0x8, type = "pointer" },
+	portraitBlink = { offset = 0xC, type = "pointer" },
+	portraitGlare = { offset = 0x10, type = "pointer" },
 	name = { offset = 0x14, type = "struct", subType = "ItBString" },
 	xp = { offset = 0x30, type = "int", hideSetter = true},
 	levelUpXp = { offset = 0x34, type = "int", hideSetter = true},
@@ -60,7 +65,7 @@ local Pilot = memhack.structManager:define("Pilot", {
 	sex = { offset = 0xC8, type = "int", hideSetter = true }, -- used for validation
 	lvlUpSkills = { offset = 0xCC, type = "pointer", subType = "PilotLvlUpSkillsArray"},
 	-- Innate pilot skill power core list (std::vector<int>), same role as weapon PowerList
-	power = { offset = 0x24C, type = "struct", subType = "Vector", noSetter = true },
+	power = { offset = 0x24C, type = "struct", subType = "IntVector", noSetter = true },
 	prevTimelines = { offset = 0x27C, type = "int" },
 }, validatePilot)
 -- Vtables don't match :(
@@ -70,6 +75,7 @@ local Pilot = memhack.structManager:define("Pilot", {
 
 local itbStrGetterName = memhack.structs.ItBString.makeItBStringGetterName
 
+-- TODO: later: this is incomplete - add the missing fields?
 -- State definition used for tracking changes to pilots via hooks
 Pilot.stateDefinition = {
 	name = itbStrGetterName("name"),
@@ -102,7 +108,7 @@ function Pilot:getPowerList()
 	if not vec then
 		return nil
 	end
-	return vec:getIntList()
+	return vec:getList()
 end
 
 function Pilot:setPowerListSlot(slotIndex, value)
@@ -110,7 +116,7 @@ function Pilot:setPowerListSlot(slotIndex, value)
 	if not vec then
 		return false
 	end
-	return vec:setIntAt(slotIndex, value)
+	return vec:setAt(slotIndex, value)
 end
 
 -- values: memhack.CORE_TYPE_* list; size must match live vector.
@@ -119,7 +125,7 @@ function Pilot:setPowerList(values)
 	if not vec then
 		return false
 	end
-	return vec:setIntList(values)
+	return vec:setList(values)
 end
 
 Pilot._calculateLevelUpXp = function(level)
@@ -231,6 +237,93 @@ end
 -- Check if this pilot is currently piloting a mech
 function Pilot:isPiloting()
 	return self:getPawnId() ~= nil
+end
+
+function Pilot._lookupResourcePtr(path)
+	if not path then
+		return nil
+	end
+	return memhack.dll.dynamic.lookupResourcePtr(path)
+end
+
+-- Missing portrait paths resolve to nullResource.png via engine lookup.
+-- Lazy init after binding
+Pilot._nullResource = nil
+
+function Pilot._resetNullResourceCache()
+	Pilot._nullResource = nil
+end
+
+function Pilot._getNullResource()
+	if Pilot._nullResource ~= nil then
+		return Pilot._nullResource
+	end
+	Pilot._nullResource = Pilot._lookupResourcePtr("nullResource.png")
+	return Pilot._nullResource
+end
+
+function Pilot._portraitFound(addr)
+	local nullResource = Pilot._getNullResource()
+	return addr ~= nil and addr ~= 0 and addr ~= nullResource
+end
+
+function Pilot._findPortraitPaths(pilotId)
+	local def = pilotId and _G[pilotId]
+	local portraitField = def and def.Portrait
+	local portraitPath
+	if portraitField and portraitField ~= "" then
+		portraitPath = "portraits/" .. portraitField
+	elseif memhack.helpers.isAdvancedPilot(pilotId) then
+		portraitPath = "advanced/portraits/pilots/" .. pilotId
+	else
+		portraitPath = "portraits/pilots/" .. pilotId
+	end
+	return {
+		base = portraitPath .. ".png",
+		damaged = portraitPath .. "_2.png",
+		blink = portraitPath .. "_blink.png",
+		glare = portraitPath .. "_glare.png",
+	}
+end
+
+function Pilot._lookupPortraitPtrs(pilotId)
+	local spec = Pilot._findPortraitPaths(pilotId)
+	local base = Pilot._lookupResourcePtr(spec.base)
+	if not Pilot._portraitFound(base) then
+		logger.logWarn(SUBMODULE, "_lookupPortraitPtrs(%q) failed: base portrait not found", pilotId)
+		return nil
+	end
+
+	return {
+		base = base,
+		damaged = Pilot._lookupResourcePtr(spec.damaged),
+		blink = Pilot._lookupResourcePtr(spec.blink),
+		glare = Pilot._lookupResourcePtr(spec.glare),
+	}
+end
+
+-- Set live portrait cache pointers from a pilot id (e.g. "Pilot_Rust").
+function Pilot:setPortraits(pilotId)
+	if not pilotId or pilotId == "" then
+		return false
+	end
+
+	local pilotDef = _G[pilotId]
+	if type(pilotDef) ~= "table" then
+		logger.logWarn(SUBMODULE, "setPortraits(%q) failed: pilot not in _G", pilotId)
+		return false
+	end
+
+	local pointers = Pilot._lookupPortraitPtrs(pilotId)
+	if not pointers then
+		return false
+	end
+
+	self:setPortraitBasePtr(pointers.base)
+	self:setPortraitDamagedPtr(pointers.damaged)
+	self:setPortraitBlinkPtr(pointers.blink)
+	self:setPortraitGlarePtr(pointers.glare)
+	return true
 end
 
 -- Convenience getter for level up skill by index
