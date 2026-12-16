@@ -8,9 +8,9 @@ function MemhackApp.tryGet()
 	if not memhack.dll.dynamic.isGetAppBound() then
 		return nil, "get_app not bound"
 	end
-	local addr = memhack.dll.dynamic.getApp()
+	local addr, dllErr = memhack.dll.dynamic.getApp()
 	if not addr or addr == 0 then
-		return nil, "getApp returned nil (App* null or unreadable)"
+		return nil, dllErr or "getApp returned nil (App* null or unreadable)"
 	end
 	return MemhackApp.new(addr, false)
 end
