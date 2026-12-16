@@ -181,7 +181,7 @@ std::vector<MemoryRegion> Scanner::enumerateSafeRegions() {
 
 std::vector<MemoryRegion> Scanner::enumerateHeapRegions() {
 	std::vector<MemoryRegion> regions;
-	const std::vector<SafeMemory::Region> heapRegions = SafeMemory::get_heap_regions(false);
+	const std::vector<SafeMemory::Region> heapRegions = SafeMemory::get_heap_regions(true);
 	regions.reserve(heapRegions.size());
 
 	for (const SafeMemory::Region& region : heapRegions) {

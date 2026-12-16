@@ -13,13 +13,13 @@ memhack.DEBUG = {
 	DEPLOY_ZONE_TRACKER = false, -- deploy_zone_tracker module
 	SCANNER = false, -- scanner operations (very verbose)
 	SKILL_CORE_SYNC = false, -- skill core bonus syncing
+	CEO = false,
 }
 
 -- Shared ITB constants (mech, weapon, and pilot core slot values)
 for name, value in pairs(require(path.."utils/constants")) do
 	memhack[name] = value
 end
-
 -- Load logging utilities first and expose at memhack level
 memhack.logger = require(path.."utils/logger")
 memhack.getTextWrappers = require(path.."utils/get_text_wrappers")
@@ -116,6 +116,7 @@ function memhack:init(mockDll)
 
 	self._subobjects.stateTracker:wrapHooksToUpdateStateTrackers()
 	self._subobjects.skillCoreSync:init()
+	self._subobjects.ceo:init()
 
 	local ok, bindErr = self:bindDynamic()
 	if ok then
@@ -129,9 +130,6 @@ function memhack:init(mockDll)
 	else
 		logger.logError(SUBMODULE, "Dynamic bind at init failed for unknown reasons")
 	end
-
-	-- init after binding as it requires the lookup ptrs to be available
-	self._subobjects.ceo:init()
 
 	-- Register events
 	self:addEvents()
@@ -152,6 +150,7 @@ function memhack:exposeAPI()
 	self.skillCoreSync = self._subobjects.skillCoreSync
 	self.deployZoneTracker = self._subobjects.deployZoneTracker
 	self.ceo = self._subobjects.ceo
+	self.corps = self.ceo.corps
 
 	-- Getters for memhack only structs
 	function self.tryGetApp(...) return self.structs.App.tryGet(...) end

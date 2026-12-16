@@ -3,16 +3,19 @@ local specHelper = require("helpers/spec_helper")
 describe("CEO portrait replacement", function()
 	local memhack
 	local ceo
-	local realFindPointerRefs
+	local realScanPointerRefs
+	local realUiInstanceMagicMatches
 
 	setup(function()
 		memhack = specHelper.initMemhack()
 		ceo = memhack.ceo
-		realFindPointerRefs = ceo._findPointerRefs
+		realScanPointerRefs = ceo._scanPointerRefs
+		realUiInstanceMagicMatches = ceo._uiInstanceMagicMatches
 	end)
 
 	after_each(function()
-		ceo._findPointerRefs = realFindPointerRefs
+		ceo._scanPointerRefs = realScanPointerRefs
+		ceo._uiInstanceMagicMatches = realUiInstanceMagicMatches
 	end)
 
 	describe("_ceoPortraitPath", function()
@@ -57,40 +60,22 @@ describe("CEO portrait replacement", function()
 				return nil
 			end
 
-			ceo._findPointerRefs = function(_, resourcePtr)
+			ceo._scanPointerRefs = function(_, resourcePtr)
 				scannedFromPtr = resourcePtr
 				if resourcePtr == fromPtr then
-					return { instanceAddr }
+					return { results = { { address = instanceAddr } } }
 				end
-				return {}
+				return { results = {} }
+			end
+			ceo._uiInstanceMagicMatches = function(_, addr)
+				return addr == instanceAddr
 			end
 
-			assert.is_true(ceo:replacePortrait("Corp_Grass", "new_ceo.png"))
+			assert.is_true(ceo:replacePortrait(memhack.corps.GRASS, "new_ceo.png"))
 			assert.are.equal(fromPtr, scannedFromPtr)
 			assert.are.equal(toPtr, memhack.dll.memory.readPointer(rootAddr))
 			assert.are.equal(toPtr, memhack.dll.memory.readPointer(instanceAddr))
-			assert.are.equal("new_ceo.png", ceo:getCurrentPortrait("Corp_Grass"))
-		end)
-	end)
-
-	describe("_findPointerRefs", function()
-		it("still returns scanner hits when maxResults is reached", function()
-			memhack.dll.scanner = {
-				new = function()
-					return {
-						firstScan = function()
-							return { resultCount = 1, maxResultsReached = true }
-						end,
-						getResults = function()
-							return { results = { { address = 0x9000 } } }
-						end,
-					}
-				end,
-			}
-
-			local refs = ceo:_findPointerRefs(0x0E00BEEF)
-			assert.are.equal(1, #refs)
-			assert.are.equal(0x9000, refs[1])
+			assert.are.equal("new_ceo.png", ceo:getCurrentPortrait(memhack.corps.GRASS))
 		end)
 	end)
 end)

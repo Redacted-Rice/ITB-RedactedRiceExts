@@ -73,7 +73,8 @@ namespace SafeMemory {
             SIZE_T r = VirtualQuery((LPCVOID)addr, &mbi, sizeof(mbi));
             if (r != sizeof(mbi)) break;
 
-            if (is_mbi_safe(mbi, write)) {
+            // Private commit only, not MEM_IMAGE/.data or mapped files
+            if (mbi.Type == MEM_PRIVATE && is_mbi_safe(mbi, write)) {
                 out.push_back({
                     (uintptr_t)mbi.BaseAddress,
                     (size_t)mbi.RegionSize,
