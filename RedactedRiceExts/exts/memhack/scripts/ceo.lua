@@ -32,7 +32,6 @@ local ceo = {
 	UI_INSTANCE_MAGIC_BITS = 0x3DCCCCCD,
 
 	rootsByCorp = {},
-	rootAddrs = {},
 	_available = false,
 	_registered = false,
 }
@@ -136,8 +135,8 @@ function ceo:_writePortraitSource(entry, toImagePath, toPtr)
 	return true
 end
 
--- Replaces exisitng heap instances of the one resource pointer wiht the other
--- Does not replace the source pointer we found at init
+-- Replaces instances of the portrait with the new one. Does not
+-- replace the source pointer
 function ceo:_replacePortraitInstances(fromPtr, toPtr)
 	-- Instances have the magic value at -0x30 before the resource pointer
 	local page = self:_scanPointerRefs(fromPtr)
@@ -150,7 +149,7 @@ function ceo:_replacePortraitInstances(fromPtr, toPtr)
 			replaced = replaced + 1
 		end
 	end
-	return replaced > 0
+	return replaced
 end
 
 -- Gets the lua CEO portrait set in the game
@@ -183,14 +182,15 @@ function ceo:replacePortraitSource(corpKey, toImagePath)
 	return self:_writePortraitSource(entry, toImagePath, toPtr)
 end
 
--- Replaces instances of the portrait with the new one. Does not
--- replace the source pointer
+-- Replaces UI instances of the portrait with the new one. Does not replace the source pointer.
+-- On success returns true and the number of heap UI fields written (may be 0).
 function ceo:replacePortraitInstances(corpKey, toImagePath)
 	local entry, toPtr = self:_resolvePortraitReplace(corpKey, toImagePath, false)
 	if not entry then
 		return false
 	end
-	return self:_replacePortraitInstances(entry.resourcePtr, toPtr)
+	local replaced = self:_replacePortraitInstances(entry.resourcePtr, toPtr)
+	return true, replaced
 end
 
 -- Replaces the corp portrait entirely with the new one
@@ -292,7 +292,6 @@ function ceo:_findCorpPortraitSource(corpKey, resourcePtr, ceoImage)
 			resourcePtr = resourcePtr,
 			rootAddr = rootAddr,
 		}
-		self.rootAddrs[rootAddr] = true
 	elseif #results == 0 then
 		logger.logWarn(SUBMODULE, "bind %s: scan found no refs for %q (0x%08X)",
 			corpKey, ceoImage, resourcePtr
@@ -302,7 +301,6 @@ end
 
 function ceo:bind()
 	self.rootsByCorp = {}
-	self.rootAddrs = {}
 	self._available = false
 
 	-- For each corp, we will try and find where the game stores the source
