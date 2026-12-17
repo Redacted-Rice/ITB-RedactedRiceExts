@@ -151,6 +151,12 @@ local function createMockDll()
 					isBound = function()
 						return false
 					end,
+					isWinBound = function()
+						return false
+					end,
+					isSecretBound = function()
+						return false
+					end,
 					logBindings = function() end,
 				},
 			}
