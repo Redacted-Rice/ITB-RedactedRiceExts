@@ -1,3 +1,6 @@
+local logger = memhack.logger
+local SUBMODULE = logger.register("Memhack", "HangarUi", memhack.DEBUG.ENABLED)
+
 -- Hangar squad UI (BoardPawn* vector before in-mission Lua Game/Board exist).
 local MemhackHangarUi = memhack.structManager:define("HangarUi", {
 	-- BoardPawn* std::vector (head @ +0, next @ +4; capacity @ +0x58 in object layout).
@@ -7,13 +10,14 @@ local MemhackHangarUi = memhack.structManager:define("HangarUi", {
 
 -- Tries to get the hangar ui from the dll
 function MemhackHangarUi.tryGet()
-	local mainMenu, err = memhack.structs.MainMenu.tryGet()
+	local mainMenu = memhack.structs.MainMenu.tryGet()
 	if not mainMenu then
-		return nil, err or "MainMenu unavailable"
+		return nil
 	end
 	local hangarUi = mainMenu:getHangarUi()
 	if not hangarUi then
-		return nil, "HangarUi unavailable (HangarUi is nil)"
+		logger.logError(SUBMODULE, "tryGet: HangarUi unavailable (HangarUi is nil)")
+		return nil
 	end
 	return hangarUi
 end

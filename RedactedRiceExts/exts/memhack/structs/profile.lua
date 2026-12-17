@@ -1,3 +1,6 @@
+local logger = memhack.logger
+local SUBMODULE = logger.register("Memhack", "Profile", memhack.DEBUG.ENABLED)
+
 -- C++ Profile object from memhack dynamic DLL
 -- Lua exposed Profile but its a lua table not a userdata object
 
@@ -13,6 +16,8 @@ local MemhackProfile = memhack.structManager:define("Profile", {
 function MemhackProfile.tryGetActive()
 	local addr = memhack.dll.dynamic.getActiveProfile()
 	if not addr then
+		logger.logError(SUBMODULE, "tryGetActive: getActiveProfile returned nil")
+		memhack.dll.dynamic.logGetActiveProfileBindings()
 		return nil
 	end
 	return MemhackProfile.new(addr, true)

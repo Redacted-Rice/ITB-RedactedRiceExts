@@ -81,13 +81,9 @@ local function onGameClassInitialized(GameClass)
 	-- Tries to get the active profile from dynamic DLL
 	-- can fail in which case it will return nil
 	GameClass.TryGetActiveProfile = function(self)
-		local addr = memhack.dll.dynamic.getActiveProfile()
-		if not addr then
-			return nil
-		end
 		-- Just create each time instead of caching since this
 		-- can change without restarting the game
-		return memhack.structs.Profile.new(addr, true)
+		return memhack.structs.Profile.tryGetActive()
 	end
 
 	-- Tries to get the score for the game using the active profile
@@ -96,6 +92,7 @@ local function onGameClassInitialized(GameClass)
 	GameClass.TryGetScore = function(self)
 		local profile = self:TryGetActiveProfile()
 		if not profile then
+			logger.logError(SUBMODULE, "TryGetScore failed: no active profile")
 			return nil
 		end
 		return profile:getScore()
