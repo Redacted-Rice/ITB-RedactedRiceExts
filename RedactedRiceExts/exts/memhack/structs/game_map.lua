@@ -1,3 +1,6 @@
+local logger = memhack.logger
+local SUBMODULE = logger.register("Memhack", "GameMap", memhack.DEBUG.ENABLED)
+
 -- FWIW I found two ways so far to get GameMap other than Game in lua
 
 local MemhackGameMap = memhack.structManager:define("GameMap", {
@@ -39,11 +42,16 @@ end
 -- Tries to get the game from the dll for when the Game userdata
 -- is not reliably available (e.g. in main menu)
 function MemhackGameMap.tryGet()
-	local app, err = memhack.structs.App.tryGet()
+	local app = memhack.structs.App.tryGet()
 	if not app then
-		return nil, err or "App unavailable"
+		return nil
 	end
-	return app:getGame()
+	local game = app:getGame()
+	if not game then
+		logger.logError(SUBMODULE, "tryGet: GameMap unavailable (app:getGame() nil)")
+		return nil
+	end
+	return game
 end
 
 return MemhackGameMap
