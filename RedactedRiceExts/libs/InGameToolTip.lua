@@ -196,15 +196,28 @@ if isNewestVersion then
 		spec._boxesSync = { x = loc.x, y = loc.y, w = w, h = h }
 	end
 
+	function InGameToolTip:_applyHitboxAdjust(spec, x, y, w, h)
+		local adj = spec.options and spec.options.hitboxAdjust
+		if not adj then
+			return x, y, w, h
+		end
+		local top = adj.top or 0
+		local bottom = adj.bottom or 0
+		local left = adj.left or 0
+		local right = adj.right or 0
+		return x + left, y + top, w - left - right, h - top - bottom
+	end
+
 	function InGameToolTip:_specScreenRect(spec)
 		if spec.loc and Location and Location[spec.loc] then
 			local loc = Location[spec.loc]
 			local w, h = InGameToolTip:_boxDimensions(spec.box)
 			w, h = w or 1, h or 1
 			InGameToolTip:_syncBoxesTable(spec, loc, w, h)
-			return loc.x, loc.y, w, h
+			return InGameToolTip:_applyHitboxAdjust(spec, loc.x, loc.y, w, h)
 		end
-		return InGameToolTip:_getBoxScreenRect(spec.box)
+		local x, y, w, h = InGameToolTip:_getBoxScreenRect(spec.box)
+		return InGameToolTip:_applyHitboxAdjust(spec, x, y, w, h)
 	end
 
 	function InGameToolTip:_findBoxSpec(boxName)

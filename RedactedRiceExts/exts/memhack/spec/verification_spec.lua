@@ -219,25 +219,25 @@ describe("Structure Verification", function()
 			local pawn = BoardPawn.new(0x20000000, false)
 			wireIntVector(pawn:getHpCores(), { CORE_NORMAL, CORE_BONUS })
 
-			assert.are.same({ CORE_NORMAL, CORE_BONUS }, pawn:getHpCores():getIntList())
-			assert.is_true(pawn:getHpCores():intListMatches({ CORE_NORMAL, CORE_BONUS }))
-			assert.is_false(pawn:getHpCores():intListMatches({ CORE_NORMAL }))
+			assert.are.same({ CORE_NORMAL, CORE_BONUS }, pawn:getHpCores():getList())
+			assert.is_true(pawn:getHpCores():listMatches({ CORE_NORMAL, CORE_BONUS }))
+			assert.is_false(pawn:getHpCores():listMatches({ CORE_NORMAL }))
 		end)
 
-		it("grows and shrinks hp cores via setIntListResizingIfNeeded", function()
+		it("grows and shrinks hp cores via setListResizingIfNeeded", function()
 			local pawn = BoardPawn.new(0x21000000, false)
 			wireIntVector(pawn:getHpCores(), { CORE_NONE })
 			local hpCores = pawn:getHpCores()
 
-			assert.is_true(hpCores:setIntListResizingIfNeeded({ CORE_NORMAL, CORE_BONUS, CORE_NONE }))
+			assert.is_true(hpCores:setListResizingIfNeeded({ CORE_NORMAL, CORE_BONUS, CORE_NONE }))
 			assert.are.same({
 				CORE_NORMAL,
 				CORE_BONUS,
 				CORE_NONE,
-			}, hpCores:getIntList())
+			}, hpCores:getList())
 
-			assert.is_true(hpCores:setIntListResizingIfNeeded({ CORE_NORMAL }))
-			assert.are.same({ CORE_NORMAL }, hpCores:getIntList())
+			assert.is_true(hpCores:setListResizingIfNeeded({ CORE_NORMAL }))
+			assert.are.same({ CORE_NORMAL }, hpCores:getList())
 		end)
 
 		it("treats partial multi-slot power as unpowered", function()
@@ -254,8 +254,77 @@ describe("Structure Verification", function()
 			wireIntVector(pawn:getMoveCores(), { CORE_NORMAL, CORE_NORMAL })
 			local moveCores = pawn:getMoveCores()
 
-			assert.is_false(moveCores:intListMatches({ CORE_NORMAL }))
-			assert.is_true(moveCores:intListMatches({ CORE_NORMAL, CORE_NORMAL }))
+			assert.is_false(moveCores:listMatches({ CORE_NORMAL }))
+			assert.is_true(moveCores:listMatches({ CORE_NORMAL, CORE_NORMAL }))
+		end)
+	end)
+
+	describe("IntVector removal", function()
+		local BoardPawn
+		local nextChunk = 0x51000000
+
+		local function installByteArrayAlloc()
+			memhack.dll.memory.allocByteArray = function(byteLen)
+				local addr = nextChunk
+				nextChunk = nextChunk + byteLen + 64
+				return addr
+			end
+			memhack.dll.memory.freeByteArray = function() end
+		end
+
+		local function wireIntVector(vec, values)
+			local capBytes = math.max(16, #values * 4 * 2)
+			local head = memhack.dll.memory.allocByteArray(capBytes)
+			for i, v in ipairs(values) do
+				memhack.dll.memory.writeInt(head + (i - 1) * 4, v)
+			end
+			vec:_setHeadPtr(head)
+			vec:_setNextPtr(head + #values * 4)
+			vec:_setCapacityPtr(head + capBytes)
+		end
+
+		setup(function()
+			installByteArrayAlloc()
+			BoardPawn = memhack.structs.BoardPawn
+		end)
+
+		it("removeAt compacts an IntVector without changing capacity", function()
+			local pawn = BoardPawn.new(0x24000000, false)
+			local vec = pawn:getHpCores()
+			wireIntVector(vec, { 10, 20, 30, 40 })
+
+			assert.is_true(vec:removeAt(2))
+			assert.are.same({ 10, 30, 40 }, vec:getList())
+			assert.are.equal(3, vec:getSize())
+			assert.is_true(vec:getCapacity() >= 4)
+		end)
+
+		it("removeAtIndices removes multiple slots in one pass", function()
+			local pawn = BoardPawn.new(0x24010000, false)
+			local vec = pawn:getHpCores()
+			wireIntVector(vec, { 1, 2, 3, 4, 5 })
+
+			assert.is_true(vec:removeAtIndices({ 2, 4 }))
+			assert.are.same({ 1, 3, 5 }, vec:getList())
+		end)
+
+		it("removeAtIndices accepts variadic indices and ignores duplicates", function()
+			local pawn = BoardPawn.new(0x24020000, false)
+			local vec = pawn:getHpCores()
+			wireIntVector(vec, { 7, 8, 9 })
+
+			assert.is_true(vec:removeAtIndices(2, 2, 1))
+			assert.are.same({ 9 }, vec:getList())
+		end)
+
+		it("removeAt rejects out-of-range indices", function()
+			local pawn = BoardPawn.new(0x24030000, false)
+			local vec = pawn:getHpCores()
+			wireIntVector(vec, { 1, 2 })
+
+			assert.is_false(vec:removeAt(0))
+			assert.is_false(vec:removeAt(3))
+			assert.are.same({ 1, 2 }, vec:getList())
 		end)
 	end)
 end)

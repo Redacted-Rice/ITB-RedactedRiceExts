@@ -28,8 +28,8 @@ describe("MechFORGE utils", function()
 			assert.is_false(utils.isMechUpgradeCoresPowered(1))
 		end)
 
-		it("treats an empty table as powered", function()
-			assert.is_true(utils.isMechUpgradeCoresPowered({}))
+		it("treats an empty table as unpowered", function()
+			assert.is_false(utils.isMechUpgradeCoresPowered({}))
 		end)
 
 		it("requires every list entry to be powered", function()
@@ -64,9 +64,9 @@ describe("MechFORGE utils", function()
 			})
 
 			assert.are.same({ memhack.CORE_TYPE_NORMAL },
-					utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getIntList())
+					utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getList())
 			assert.are.same({ memhack.CORE_TYPE_NONE },
-					utils.getMechUpgradeMemhackCores(pawn, V.MOVE):getIntList())
+					utils.getMechUpgradeMemhackCores(pawn, V.MOVE):getList())
 		end)
 
 		it("reads multi-slot innate lists at full length", function()
@@ -81,7 +81,7 @@ describe("MechFORGE utils", function()
 				},
 			})
 
-			assert.are.equal(2, utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getIntSize())
+			assert.are.equal(2, utils.getMechUpgradeMemhackCores(pawn, V.HEALTH):getSize())
 			assert.is_false(utils.isMechUpgradePowered(pawn, V.MOVE))
 			assert.is_true(utils.isMechUpgradePowered(pawn, V.HEALTH))
 		end)
@@ -89,6 +89,17 @@ describe("MechFORGE utils", function()
 		it("returns nil for missing pawn or unsupported slot", function()
 			assert.is_nil(utils.getMechUpgradeMemhackCores(nil, V.HEALTH))
 			assert.is_nil(utils.getMechUpgradeMemhackCores(helper.createMockPawn(), "bad"))
+		end)
+	end)
+
+	describe("getPilotId", function()
+		it("reads pilot id from pawn GetPilot memhack struct", function()
+			local pawn = helper.createMockPawn({ pilotId = "Pilot_Test" })
+			assert.are.equal("Pilot_Test", utils.getPilotId(pawn))
+		end)
+
+		it("returns nil when no pilot is assigned", function()
+			assert.is_nil(utils.getPilotId(helper.createMockPawn()))
 		end)
 	end)
 

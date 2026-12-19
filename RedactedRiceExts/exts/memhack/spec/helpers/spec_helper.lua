@@ -82,13 +82,102 @@ local function createMockDll()
 			getExeBase = function()
 				return 0x00400000
 			end
-		}
+		},
+
+		dynamic = (function()
+			local state = {
+				bound = false,
+				nullResource = 0x0E000001,
+				nextPtr = 0x0E001000,
+			}
+			return {
+				bind = function()
+					state.bound = true
+					return true
+				end,
+				applyDefaultPatches = function()
+					return true
+				end,
+				logCommonBindings = function() end,
+				getActiveProfile = function()
+					return nil
+				end,
+				isGetActiveProfileBound = function()
+					return state.bound
+				end,
+				logGetActiveProfileBindings = function() end,
+				getApp = function()
+					return nil
+				end,
+				isGetAppBound = function()
+					return state.bound
+				end,
+				logGetAppBindings = function() end,
+				isLookupResourcePtrBound = function()
+					return state.bound
+				end,
+				logLookupResourcePtrBindings = function() end,
+				lookupResourcePtr = function(path)
+					if not state.bound or not path then
+						return nil
+					end
+					if path == "nullResource.png" then
+						return state.nullResource
+					end
+					state.nextPtr = state.nextPtr + 4
+					return state.nextPtr
+				end,
+				isMechsDisabledEndsGameBound = function()
+					return false
+				end,
+				logMechsDisabledEndsGameBindings = function() end,
+				getMechsDisabledEndsGame = function()
+					return false
+				end,
+				setMechsDisabledEndsGame = function()
+					return false, "mock"
+				end,
+				isResetTurnCountLabelEnabledBound = function()
+					return false
+				end,
+				logResetTurnCountLabelEnabledBindings = function() end,
+				getResetTurnCountLabelEnabled = function()
+					return false
+				end,
+				setResetTurnCountLabelEnabled = function()
+					return true
+				end,
+				console = {
+					isBound = function()
+						return false
+					end,
+					isWinBound = function()
+						return false
+					end,
+					isSecretBound = function()
+						return false
+					end,
+					logBindings = function() end,
+				},
+			}
+		end)(),
 	}
 end
 
 -- Setup globals needed by the extension
 function M.setupGlobals()
 	_G.LOG = _G.LOG or function(msg) end
+
+	if not _G.list_contains then
+		function list_contains(list, obj)
+			for _, v in ipairs(list) do
+				if obj == v then
+					return true
+				end
+			end
+			return false
+		end
+	end
 
 	-- Setup mod_loader for logger
 	_G.mod_loader = _G.mod_loader or {
@@ -134,6 +223,10 @@ function M.setupGlobals()
 	_G.modApi.events.onMissionStart = { subscribe = function() end }
 	_G.modApi.events.onMissionEnd = { subscribe = function() end }
 	_G.modApi.events.onFrameDrawStart = { subscribe = function() end }
+	_G.modApi.events.onPawnSelectedForDeployment = { subscribe = function() end }
+	_G.modApi.events.onPawnUnselectedForDeployment = { subscribe = function() end }
+	_G.modApi.events.onDeploymentPhaseStart = { subscribe = function() end }
+	_G.modApi.events.onDeploymentPhaseEnd = { subscribe = function() end }
 	_G.modApi.runLater = _G.modApi.runLater or function(_, fn) fn() end
 	-- onModsFirstLoaded fires immediately to initialize structs
 	_G.modApi.events.onModsFirstLoaded = { subscribe = function(self, fn) if fn then fn() end end }
@@ -193,6 +286,7 @@ function M.initMemhack()
 		firePilotLvlUpSkillChangedHooks = function() end,
 		fireUpgradeSelectedPawnChangedHooks = function() end,
 		fireUpgradeSelectedPilotChangedHooks = function() end,
+		fireDeploymentPointsRecalculatedHooks = function() end,
 	}
 
 	M.setupGlobals()

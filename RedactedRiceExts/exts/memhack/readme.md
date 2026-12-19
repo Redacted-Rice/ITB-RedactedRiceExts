@@ -11,7 +11,20 @@ Please enjoy and contact us if you run into any issues.
 * Email: RedactedRice@gmail.com
 
 # Releases
-Latest release: 1.5.0
+Latest release: 2.0.0
+
+## 2.0.0
+Released: XX/XX/2027
+
+compatible with:
+* ItB AE       1.2.93
+* ModLoader    2.9.7
+* ModLoaderExt 1.24
+
+### Notes
+* Added accessors for deployment points
+* Added tracking and hooks for modifying deployment points and a function to match vanilla's safe spawn space behavior to make modifying them easier
+* Added PointVector to support deployment point modifications
 
 ## 1.5.0
 Released: 12/4/2026

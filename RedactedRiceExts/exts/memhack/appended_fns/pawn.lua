@@ -12,19 +12,19 @@ local function onPawnClassInitialized(BoardPawn, pawn)
 	end
 
 	BoardPawn.GetHpCores = function(self)
-		return self:GetMemhackObj():getHpCores():getIntList()
+		return self:GetMemhackObj():getHpCores():getList()
 	end
 
 	BoardPawn.SetHpCores = function(self, values)
-		return self:GetMemhackObj():getHpCores():setIntListResizingIfNeeded(values)
+		return self:GetMemhackObj():getHpCores():setListResizingIfNeeded(values)
 	end
 
 	BoardPawn.GetMoveCores = function(self)
-		return self:GetMemhackObj():getMoveCores():getIntList()
+		return self:GetMemhackObj():getMoveCores():getList()
 	end
 
 	BoardPawn.SetMoveCores = function(self, values)
-		return self:GetMemhackObj():getMoveCores():setIntListResizingIfNeeded(values)
+		return self:GetMemhackObj():getMoveCores():setListResizingIfNeeded(values)
 	end
 
 	BoardPawn.IsHpPowered = function(self)
@@ -44,6 +44,17 @@ local function onPawnClassInitialized(BoardPawn, pawn)
 		Assert.Equals("userdata", type(self), "Argument #0")
 		Assert.Equals("number", type(moveSpeed), "Argument #1")
 		self:GetMemhackObj():setMoveSpeed(moveSpeed)
+	end
+
+	BoardPawn.GetKillCount = function(self)
+		Assert.Equals("userdata", type(self), "Argument #0")
+		return self:GetMemhackObj():getKillCount()
+	end
+
+	BoardPawn.SetKillCount = function(self, killCount)
+		Assert.Equals("userdata", type(self), "Argument #0")
+		Assert.Equals("number", type(killCount), "Argument #1")
+		self:GetMemhackObj():setKillCount(killCount)
 	end
 
 	-- Only a set fn and not a get because the get is defined by the game already
