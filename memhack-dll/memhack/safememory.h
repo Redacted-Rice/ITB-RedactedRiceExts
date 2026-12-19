@@ -12,6 +12,10 @@ namespace SafeMemory {
 
     bool is_access_allowed(void* addr, size_t size, bool write = true);
 
+    // Write size bytes from src to addr; elevates protection via VirtualProtect when the mapping is
+    // readable but not yet writable (e.g. PATCH sites). Restores previous protection after the write.
+    bool write_bytes(void* addr, size_t size, const void* src);
+
     // Short reason when is_access_allowed is false (state/protect/span), not a full MBI dump.
     std::string format_access_denial(void* addr, size_t size, bool write = true);
 

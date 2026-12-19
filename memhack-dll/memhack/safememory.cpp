@@ -12,8 +12,19 @@ namespace {
 constexpr DWORD kReadProtect = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ
                                | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
 
+constexpr DWORD kWriteProtect = PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE
+                                | PAGE_EXECUTE_WRITECOPY;
+
 bool mbi_allows_read(DWORD protect) {
 	return (protect & kReadProtect) != 0;
+}
+
+bool mbi_allows_write(DWORD protect) {
+	return (protect & kWriteProtect) != 0;
+}
+
+bool mbi_may_execute(DWORD protect) {
+	return (protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)) != 0;
 }
 
 std::string mbi_protect_name(DWORD protect) {
@@ -58,10 +69,6 @@ AccessEval evaluate_access(void* addr, size_t size, bool write) {
 		out.denial = "mapping not committed";
 		return out;
 	}
-	if (write && mbi.Type != MEM_PRIVATE) {
-		out.denial = "write requires MEM_PRIVATE";
-		return out;
-	}
 	if (mbi.Protect & PAGE_NOACCESS) {
 		out.denial = "PAGE_NOACCESS";
 		return out;
@@ -71,7 +78,7 @@ AccessEval evaluate_access(void* addr, size_t size, bool write) {
 		return out;
 	}
 	if (write) {
-		if ((mbi.Protect & PAGE_READWRITE) == 0) {
+		if (!mbi_allows_write(mbi.Protect)) {
 			char buf[96];
 			std::snprintf(buf, sizeof(buf), "not writable (protect=%s)", mbi_protect_name(mbi.Protect).c_str());
 			out.denial = buf;
@@ -98,12 +105,11 @@ AccessEval evaluate_access(void* addr, size_t size, bool write) {
     bool is_mbi_safe(MEMORY_BASIC_INFORMATION& mbi, bool write) {
         // Early exit on most common failure cases
         if (mbi.State != MEM_COMMIT) return false;
-        if (write && mbi.Type != MEM_PRIVATE) return false;
         if (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) return false;
 
         // Check access permissions (write or read-only)
         if (write) {
-            return (mbi.Protect & PAGE_READWRITE) != 0;
+            return mbi_allows_write(mbi.Protect);
         }
         return mbi_allows_read(mbi.Protect);
     }
@@ -118,6 +124,56 @@ AccessEval evaluate_access(void* addr, size_t size, bool write) {
             return "access denied";
         }
         return eval.denial.empty() ? "access denied" : eval.denial;
+    }
+
+    bool write_bytes(void* addr, size_t size, const void* src) {
+        if (!addr || !src || size == 0) {
+            return false;
+        }
+
+        auto perform_copy = [&]() -> bool {
+            std::memcpy(addr, src, size);
+            return std::memcmp(addr, src, size) == 0;
+        };
+
+        if (is_access_allowed(addr, size, true)) {
+            if (!perform_copy()) {
+                return false;
+            }
+            MEMORY_BASIC_INFORMATION mbi{};
+            if (VirtualQuery(addr, &mbi, sizeof(mbi)) == sizeof(mbi) && mbi_may_execute(mbi.Protect)) {
+                FlushInstructionCache(GetCurrentProcess(), addr, size);
+            }
+            return true;
+        }
+
+        if (!is_access_allowed(addr, size, false)) {
+            return false;
+        }
+
+        MEMORY_BASIC_INFORMATION mbiBefore{};
+        if (VirtualQuery(addr, &mbiBefore, sizeof(mbiBefore)) != sizeof(mbiBefore)) {
+            return false;
+        }
+        const bool flushIc = mbi_may_execute(mbiBefore.Protect);
+
+        DWORD previous = 0;
+        if (!VirtualProtect(addr, size, PAGE_EXECUTE_READWRITE, &previous)) {
+            return false;
+        }
+
+        const bool allowed = is_access_allowed(addr, size, true);
+        const bool copied = allowed && perform_copy();
+
+        DWORD ignored = 0;
+        VirtualProtect(addr, size, previous, &ignored);
+        if (!copied) {
+            return false;
+        }
+        if (flushIc) {
+            FlushInstructionCache(GetCurrentProcess(), addr, size);
+        }
+        return true;
     }
 
     size_t get_accessible_size(void* addr, size_t requested_size, bool write) {
@@ -158,8 +214,7 @@ AccessEval evaluate_access(void* addr, size_t size, bool write) {
             SIZE_T r = VirtualQuery((LPCVOID)addr, &mbi, sizeof(mbi));
             if (r != sizeof(mbi)) break;
 
-            // Private commit only, not MEM_IMAGE/.data or mapped files
-            if (mbi.Type == MEM_PRIVATE && is_mbi_safe(mbi, write)) {
+            if (is_mbi_safe(mbi, write)) {
                 out.push_back({
                     (uintptr_t)mbi.BaseAddress,
                     (size_t)mbi.RegionSize,
