@@ -21,7 +21,8 @@ public:
 
 private:
 	CommandSecret() = default;
-	std::uintptr_t fn_ = 0;
+	std::uintptr_t gateFn_ = 0;
+	std::uintptr_t actFn_ = 0;
 	bool bound_ = false;
 };
 

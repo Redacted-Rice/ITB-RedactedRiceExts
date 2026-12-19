@@ -3,8 +3,6 @@
 #include "console.h"
 #include "../../internal/scan/branch_scan.h"
 
-#include <vector>
-
 namespace dynamic::console {
 
 bool match_map_handler_loose(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*strRva*/, std::uint32_t refRva,
@@ -22,13 +20,10 @@ bool search_map_handler_loose(const ExeImageInfo& exe, std::uint32_t pushRefRva,
 	if (!handlerRva) {
 		return false;
 	}
-	std::vector<std::uint32_t> seh;
-	if (!dynamic::scan::collect_seh_callees_in_window(exe, pushRefRva, 0x220u, &seh) || seh.size() < 2) {
+	// First SEH is the token compare helper. Second is the map action.
+	if (!dynamic::scan::nth_seh_call_target_in_window(exe, pushRefRva, 0x220u, 1u, handlerRva)) {
 		return false;
 	}
-	// First SEH is the token compare helper
-	// Second is the map action
-	*handlerRva = seh[1];
 	return true;
 }
 

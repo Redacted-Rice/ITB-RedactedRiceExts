@@ -25,3 +25,6 @@ constexpr std::uint32_t kBattleWinFlagDisp = 0x1904u;
 constexpr std::uint32_t kBattleWinKindExpected = 3u;
 // Battle dispatcher passes this stack arg to the kill handler (push imm8 before call).
 constexpr std::uint32_t kBattleKillStackArg = 6u;
+// BoardPlayer fields referenced by native secret console gate/act (bind time handler verify only).
+constexpr std::uint32_t kBattleSecretGateFieldDisp = 0xFD4u;
+constexpr std::uint32_t kBattleSecretCompleteDisp = 0x458Cu;
