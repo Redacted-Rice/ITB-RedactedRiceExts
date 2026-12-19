@@ -16,7 +16,7 @@ namespace SafeMemory {
     // readable but not yet writable (e.g. PATCH sites). Restores previous protection after the write.
     bool write_bytes(void* addr, size_t size, const void* src);
 
-    // Short reason when is_access_allowed is false (state/protect/span), not a full MBI dump.
+    // Denial reason when is_access_allowed is false (state/protect/span). Empty when access is allowed.
     std::string format_access_denial(void* addr, size_t size, bool write = true);
 
     // Returns the number of bytes that can be safely accessed from addr

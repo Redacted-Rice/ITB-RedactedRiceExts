@@ -121,7 +121,7 @@ AccessEval evaluate_access(void* addr, size_t size, bool write) {
     std::string format_access_denial(void* addr, size_t size, bool write) {
         const AccessEval eval = evaluate_access(addr, size, write);
         if (eval.allowed) {
-            return "access denied";
+            return {};
         }
         return eval.denial.empty() ? "access denied" : eval.denial;
     }
