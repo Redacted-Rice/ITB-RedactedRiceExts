@@ -16,32 +16,81 @@ bool mbi_allows_read(DWORD protect) {
 	return (protect & kReadProtect) != 0;
 }
 
-const char* mbi_protect_label(DWORD protect) {
-	if (protect & PAGE_EXECUTE_READWRITE) {
-		return "EXECUTE_READWRITE";
+std::string mbi_protect_name(DWORD protect) {
+	if (protect == 0) {
+		return "0";
 	}
-	if (protect & PAGE_EXECUTE_WRITECOPY) {
-		return "EXECUTE_WRITECOPY";
+	std::string out;
+	auto add = [&](DWORD flag, const char* name) {
+		if (protect & flag) {
+			if (!out.empty()) {
+				out += '|';
+			}
+			out += name;
+		}
+	};
+	add(PAGE_NOACCESS, "NOACCESS");
+	add(PAGE_READONLY, "READONLY");
+	add(PAGE_READWRITE, "READWRITE");
+	add(PAGE_WRITECOPY, "WRITECOPY");
+	add(PAGE_EXECUTE, "EXECUTE");
+	add(PAGE_EXECUTE_READ, "EXECUTE_READ");
+	add(PAGE_EXECUTE_READWRITE, "EXECUTE_READWRITE");
+	add(PAGE_EXECUTE_WRITECOPY, "EXECUTE_WRITECOPY");
+	add(PAGE_GUARD, "GUARD");
+	add(PAGE_NOCACHE, "NOCACHE");
+	return out.empty() ? "?" : out;
+}
+
+struct AccessEval {
+	bool allowed = false;
+	std::string denial;
+};
+
+AccessEval evaluate_access(void* addr, size_t size, bool write) {
+	AccessEval out{};
+	MEMORY_BASIC_INFORMATION mbi{};
+	if (VirtualQuery(addr, &mbi, sizeof(mbi)) != sizeof(mbi)) {
+		out.denial = "VirtualQuery failed";
+		return out;
 	}
-	if (protect & PAGE_EXECUTE_READ) {
-		return "EXECUTE_READ";
+	if (mbi.State != MEM_COMMIT) {
+		out.denial = "mapping not committed";
+		return out;
 	}
-	if (protect & PAGE_READWRITE) {
-		return "READWRITE";
+	if (write && mbi.Type != MEM_PRIVATE) {
+		out.denial = "write requires MEM_PRIVATE";
+		return out;
 	}
-	if (protect & PAGE_WRITECOPY) {
-		return "WRITECOPY";
+	if (mbi.Protect & PAGE_NOACCESS) {
+		out.denial = "PAGE_NOACCESS";
+		return out;
 	}
-	if (protect & PAGE_READONLY) {
-		return "READONLY";
+	if (mbi.Protect & PAGE_GUARD) {
+		out.denial = "PAGE_GUARD";
+		return out;
 	}
-	if (protect & PAGE_EXECUTE) {
-		return "EXECUTE";
+	if (write) {
+		if ((mbi.Protect & PAGE_READWRITE) == 0) {
+			char buf[96];
+			std::snprintf(buf, sizeof(buf), "not writable (protect=%s)", mbi_protect_name(mbi.Protect).c_str());
+			out.denial = buf;
+			return out;
+		}
+	} else if (!mbi_allows_read(mbi.Protect)) {
+		char buf[96];
+		std::snprintf(buf, sizeof(buf), "not readable (protect=%s)", mbi_protect_name(mbi.Protect).c_str());
+		out.denial = buf;
+		return out;
 	}
-	if (protect & PAGE_NOACCESS) {
-		return "NOACCESS";
+	const auto* begin = static_cast<const BYTE*>(addr);
+	const auto* regionEnd = static_cast<const BYTE*>(mbi.BaseAddress) + mbi.RegionSize;
+	if (begin + size > regionEnd) {
+		out.denial = "bytes span past region end";
+		return out;
 	}
-	return "?";
+	out.allowed = true;
+	return out;
 }
 
 } // namespace
@@ -60,56 +109,15 @@ const char* mbi_protect_label(DWORD protect) {
     }
 
     bool is_access_allowed(void* addr, size_t size, bool write) {
-        MEMORY_BASIC_INFORMATION mbi;
-        if (VirtualQuery(addr, &mbi, sizeof(mbi)) != sizeof(mbi)) {
-            return false;
-        }
-
-        if (!is_mbi_safe(mbi, write)) {
-            return false;
-        }
-
-        // Ensure requested size fits inside region
-        if ((BYTE*)addr + size > (BYTE*)mbi.BaseAddress + mbi.RegionSize)
-            return false;
-
-        return true;
+        return evaluate_access(addr, size, write).allowed;
     }
 
     std::string format_access_denial(void* addr, size_t size, bool write) {
-        MEMORY_BASIC_INFORMATION mbi{};
-        if (VirtualQuery(addr, &mbi, sizeof(mbi)) != sizeof(mbi)) {
-            return "VirtualQuery failed";
+        const AccessEval eval = evaluate_access(addr, size, write);
+        if (eval.allowed) {
+            return "access denied";
         }
-        if (mbi.State != MEM_COMMIT) {
-            return "mapping not committed";
-        }
-        if (write && mbi.Type != MEM_PRIVATE) {
-            return "write requires MEM_PRIVATE";
-        }
-        if (mbi.Protect & PAGE_NOACCESS) {
-            return "PAGE_NOACCESS";
-        }
-        if (mbi.Protect & PAGE_GUARD) {
-            return "PAGE_GUARD";
-        }
-        if (write) {
-            if ((mbi.Protect & PAGE_READWRITE) == 0) {
-                char buf[64];
-                std::snprintf(buf, sizeof(buf), "not writable (protect=%s)", mbi_protect_label(mbi.Protect));
-                return buf;
-            }
-        } else if (!mbi_allows_read(mbi.Protect)) {
-            char buf[64];
-            std::snprintf(buf, sizeof(buf), "not readable (protect=%s)", mbi_protect_label(mbi.Protect));
-            return buf;
-        }
-        const auto* begin = static_cast<const BYTE*>(addr);
-        const auto* regionEnd = static_cast<const BYTE*>(mbi.BaseAddress) + mbi.RegionSize;
-        if (begin + size > regionEnd) {
-            return "bytes span past region end";
-        }
-        return "access denied";
+        return eval.denial.empty() ? "access denied" : eval.denial;
     }
 
     size_t get_accessible_size(void* addr, size_t requested_size, bool write) {
