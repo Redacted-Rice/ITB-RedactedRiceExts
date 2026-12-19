@@ -37,25 +37,13 @@ bool match_kill(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*strR
 	if (!dynamic::scan::find_console_branch_body(exe, refRva, &body)) {
 		return false;
 	}
-	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	const std::uint32_t end = body + kBodySpan;
-	for (std::uint32_t rva = body; rva + 3 < end; ++rva) {
-		if (base[rva] != 0x6A || base[rva + 1] != kBattleKillStackArg) {
-			continue;
-		}
-		for (std::uint32_t scan = rva + 2; scan + 5 <= end; ++scan) {
-			if (base[scan] != 0xE8) {
-				continue;
-			}
-			const std::uint32_t tgt = exe_decode_near_call_rva(exe, scan);
-			if (tgt == 0 || !match_kill_handler_prefix(exe, tgt)) {
-				continue;
-			}
-			out->handlerRva = tgt;
-			return true;
-		}
+	std::uint32_t tgt = 0;
+	if (!dynamic::scan::find_near_call_target_after_push_imm8(exe, body, kBodySpan, kBattleKillStackArg, &tgt)
+	    || !match_kill_handler_prefix(exe, tgt)) {
+		return false;
 	}
-	return false;
+	out->handlerRva = tgt;
+	return true;
 }
 
 bool discover(const ExeImageInfo& exe, std::uintptr_t& outHandlerFn, DiscoveryError& err, lua_State* L) {

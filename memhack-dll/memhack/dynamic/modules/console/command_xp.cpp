@@ -5,8 +5,6 @@
 #include "../../internal/scan/branch_scan.h"
 #include "lua_entry.h"
 #include "../../internal/invoke/guarded_invoke.h"
-#include "../../internal/scan/exe_scan.h"
-
 namespace dynamic::console::command_xp {
 
 namespace {
@@ -21,21 +19,13 @@ bool match_xp(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*strRva
 		return false;
 	}
 
-	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	const std::uint32_t end = branch + 0x180u;
 	// Gameplay path: atoi result in eax, then `push eax; call give_xp` (callee pops 4).
-	for (std::uint32_t rva = branch + 1; rva + 5 <= end; ++rva) {
-		if (base[rva - 1] != 0x50 || base[rva] != 0xE8) {
-			continue;
-		}
-		const std::uint32_t tgt = exe_decode_near_call_rva(exe, rva);
-		if (!exe_match_seh_routine(exe, tgt)) {
-			continue;
-		}
-		out->handlerRva = tgt;
-		return true;
+	std::uint32_t tgt = 0;
+	if (!dynamic::scan::find_near_call_target_after_push_reg(exe, branch, 0x180u, 0x50, true, &tgt)) {
+		return false;
 	}
-	return false;
+	out->handlerRva = tgt;
+	return true;
 }
 
 bool discover(const ExeImageInfo& exe, std::uintptr_t& outHandlerFn, DiscoveryError& err, lua_State* L) {

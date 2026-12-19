@@ -20,51 +20,15 @@ namespace dynamic::console::command_explore {
 
 namespace {
 
-struct CallSite {
-	std::uint32_t siteRva;
-	std::uint32_t targetRva;
-};
-
-void collect_call_sites(const ExeImageInfo& exe, std::uint32_t beginRva, std::uint32_t endRva,
-	std::vector<CallSite>* sites) {
-	if (!sites) {
-		return;
-	}
-	const ExeImageSection* text = exe_text_section(exe);
-	if (!text || beginRva < text->rva || endRva > text->rva + text->virtualSize) {
-		return;
-	}
-	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	for (std::uint32_t rva = beginRva; rva + 5 <= endRva; ++rva) {
-		if (base[rva] != 0xE8) {
-			continue;
-		}
-		const std::uint32_t tgt = exe_decode_near_call_rva(exe, rva);
-		sites->push_back({ rva, tgt });
-	}
-}
-
+// Explore handler touches ExploreMap island vector begin/end (object offsets in layout.h).
 bool search_island_vector_offsets(const ExeImageInfo& exe, std::uint32_t fnRva, std::uint32_t fnSpan) {
-	const std::uint8_t leA[] = { 0xF4, 0x01, 0x00, 0x00 };
-	const std::uint8_t leB[] = { 0xF8, 0x01, 0x00, 0x00 };
-	bool sawA = false;
-	bool sawB = false;
-	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	for (std::uint32_t i = 0; i + 4 <= fnSpan; ++i) {
-		const std::uint8_t* p = base + fnRva + i;
-		if (!sawA && std::memcmp(p, leA, 4) == 0) {
-			sawA = true;
-		}
-		if (!sawB && std::memcmp(p, leB, 4) == 0) {
-			sawB = true;
-		}
-	}
-	return sawA && sawB;
+	return dynamic::scan::function_contains_disp32(exe, fnRva, fnSpan, kExploreMapIslandVectorBeginDisp)
+	       && dynamic::scan::function_contains_disp32(exe, fnRva, fnSpan, kExploreMapIslandVectorEndDisp);
 }
 
 bool search_handler_from_ref(const ExeImageInfo& exe, std::uint32_t refRva, std::uint32_t* handlerRva) {
-	std::vector<CallSite> sites;
-	collect_call_sites(exe, refRva, refRva + 0x220, &sites);
+	std::vector<dynamic::scan::NearCallSite> sites;
+	dynamic::scan::collect_near_call_sites(exe, refRva, refRva + 0x220, &sites);
 
 	for (std::size_t i = 0; i + 1 < sites.size(); ++i) {
 		const std::uint32_t t1 = sites[i].targetRva;
@@ -75,7 +39,7 @@ bool search_handler_from_ref(const ExeImageInfo& exe, std::uint32_t refRva, std:
 		if (!exe_match_seh_routine(exe, t1) || !exe_match_seh_routine(exe, t2)) {
 			continue;
 		}
-		if (!search_island_vector_offsets(exe, t2, 0x600)) {
+		if (!search_island_vector_offsets(exe, t2, 0x600u)) {
 			continue;
 		}
 		*handlerRva = t2;
@@ -83,7 +47,7 @@ bool search_handler_from_ref(const ExeImageInfo& exe, std::uint32_t refRva, std:
 	}
 
 	bool sawToken = false;
-	for (const CallSite& site : sites) {
+	for (const dynamic::scan::NearCallSite& site : sites) {
 		if (!exe_match_seh_routine(exe, site.targetRva)) {
 			continue;
 		}
@@ -91,7 +55,7 @@ bool search_handler_from_ref(const ExeImageInfo& exe, std::uint32_t refRva, std:
 			sawToken = true;
 			continue;
 		}
-		if (!search_island_vector_offsets(exe, site.targetRva, 0x600)) {
+		if (!search_island_vector_offsets(exe, site.targetRva, 0x600u)) {
 			continue;
 		}
 		*handlerRva = site.targetRva;
