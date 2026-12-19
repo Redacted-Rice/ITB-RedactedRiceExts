@@ -99,6 +99,7 @@ function memhack:init(mockDll)
 	require(path.."appended_fns/board")
 	require(path.."appended_fns/game")
 	require(path.."appended_fns/pawn")
+	require(path.."appended_fns/hangar")
 
 	-- Now initialize state tracker which references the structs
 	-- Wrap hooks to update state trackers to prevent double firing from state tracking
