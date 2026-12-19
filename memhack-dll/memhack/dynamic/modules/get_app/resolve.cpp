@@ -369,17 +369,6 @@ bool discover_slot_va(std::uintptr_t& outVa, DiscoveryError& err, lua_State* L) 
 	return true;
 }
 
-std::string format_bound_slot_context(std::uintptr_t slotVa) {
-	ExeImageInfo exe{};
-	std::uint32_t slotRva = 0;
-	if (get_exe_image_info(exe)) {
-		slotRva = exe_va_to_rva(exe, slotVa);
-	}
-	char buf[96];
-	std::snprintf(buf, sizeof(buf), "slotVa=0x%X slotRva=0x%X", static_cast<unsigned>(slotVa), slotRva);
-	return buf;
-}
-
 } // namespace
 
 GetApp& GetApp::instance() {
@@ -402,6 +391,13 @@ void GetApp::bind(dynamic::BindingReport& report, lua_State* L) {
 	std::uintptr_t slotVa = 0;
 	if (!discover_slot_va(slotVa, step, L)) {
 		report.add_failure("get_app", step.stage, step.code, step.detail);
+		return;
+	}
+
+	if (!SafeMemory::is_access_allowed(reinterpret_cast<void*>(slotVa), sizeof(std::uint32_t), false)) {
+		report.add_failure("get_app", DiscoveryStage::Validate, "app_slot_unreadable",
+		                   SafeMemory::format_access_denial(reinterpret_cast<void*>(slotVa), sizeof(std::uint32_t),
+		                                                    false));
 		return;
 	}
 
@@ -452,27 +448,18 @@ bool GetApp::get_app_impl(std::uintptr_t* outApp, std::string& err) {
 		err = "app slot unavailable";
 		return false;
 	}
-	const std::string slotCtx = format_bound_slot_context(slotVa_);
-	void* const slotPtr = reinterpret_cast<void*>(slotVa_);
-	if (!SafeMemory::is_access_allowed(slotPtr, sizeof(std::uint32_t), false)) {
-		err = "app slot unreadable (" + slotCtx + ", " +
-		      SafeMemory::format_access_denial(slotPtr, sizeof(std::uint32_t), false) + ")";
+	if (!SafeMemory::is_access_allowed(reinterpret_cast<void*>(slotVa_), sizeof(std::uint32_t), false)) {
+		err = "app slot unreadable";
 		return false;
 	}
 	std::uint32_t app = 0;
 	std::memcpy(&app, reinterpret_cast<const void*>(slotVa_), sizeof(app));
 	if (app < 0x10000) {
-		char detail[128];
-		std::snprintf(detail, sizeof(detail), "%s slotValue=0x%X", slotCtx.c_str(), app);
-		err = std::string("App* null or unavailable (") + detail + ")";
+		err = "App* null or unavailable";
 		return false;
 	}
-	void* const appPtr = reinterpret_cast<void*>(static_cast<std::uintptr_t>(app));
-	if (!SafeMemory::is_access_allowed(appPtr, 0x20, false)) {
-		char prefix[128];
-		std::snprintf(prefix, sizeof(prefix), "%s App*=0x%X", slotCtx.c_str(), app);
-		err = std::string("App object not readable (") + prefix + ", " +
-		      SafeMemory::format_access_denial(appPtr, 0x20, false) + ")";
+	if (!SafeMemory::is_access_allowed(reinterpret_cast<void*>(static_cast<std::uintptr_t>(app)), 0x20, false)) {
+		err = "App object is not readable; refusing native read";
 		return false;
 	}
 	*outApp = static_cast<std::uintptr_t>(app);
