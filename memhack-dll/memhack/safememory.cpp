@@ -1,9 +1,51 @@
 #include "stdafx.h"
 #include "safememory.h"
+#include <cstdio>
 #include <cstring>
 #include <iostream>
+#include <string>
 
 namespace SafeMemory {
+
+namespace {
+
+constexpr DWORD kReadProtect = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ
+                               | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+
+bool mbi_allows_read(DWORD protect) {
+	return (protect & kReadProtect) != 0;
+}
+
+const char* mbi_protect_label(DWORD protect) {
+	if (protect & PAGE_EXECUTE_READWRITE) {
+		return "EXECUTE_READWRITE";
+	}
+	if (protect & PAGE_EXECUTE_WRITECOPY) {
+		return "EXECUTE_WRITECOPY";
+	}
+	if (protect & PAGE_EXECUTE_READ) {
+		return "EXECUTE_READ";
+	}
+	if (protect & PAGE_READWRITE) {
+		return "READWRITE";
+	}
+	if (protect & PAGE_WRITECOPY) {
+		return "WRITECOPY";
+	}
+	if (protect & PAGE_READONLY) {
+		return "READONLY";
+	}
+	if (protect & PAGE_EXECUTE) {
+		return "EXECUTE";
+	}
+	if (protect & PAGE_NOACCESS) {
+		return "NOACCESS";
+	}
+	return "?";
+}
+
+} // namespace
+
     bool is_mbi_safe(MEMORY_BASIC_INFORMATION& mbi, bool write) {
         // Early exit on most common failure cases
         if (mbi.State != MEM_COMMIT) return false;
@@ -13,9 +55,8 @@ namespace SafeMemory {
         // Check access permissions (write or read-only)
         if (write) {
             return (mbi.Protect & PAGE_READWRITE) != 0;
-        } else {
-            return (mbi.Protect & (PAGE_READWRITE | PAGE_READONLY | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE)) != 0;
         }
+        return mbi_allows_read(mbi.Protect);
     }
 
     bool is_access_allowed(void* addr, size_t size, bool write) {
@@ -33,6 +74,42 @@ namespace SafeMemory {
             return false;
 
         return true;
+    }
+
+    std::string format_access_denial(void* addr, size_t size, bool write) {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (VirtualQuery(addr, &mbi, sizeof(mbi)) != sizeof(mbi)) {
+            return "VirtualQuery failed";
+        }
+        if (mbi.State != MEM_COMMIT) {
+            return "mapping not committed";
+        }
+        if (write && mbi.Type != MEM_PRIVATE) {
+            return "write requires MEM_PRIVATE";
+        }
+        if (mbi.Protect & PAGE_NOACCESS) {
+            return "PAGE_NOACCESS";
+        }
+        if (mbi.Protect & PAGE_GUARD) {
+            return "PAGE_GUARD";
+        }
+        if (write) {
+            if ((mbi.Protect & PAGE_READWRITE) == 0) {
+                char buf[64];
+                std::snprintf(buf, sizeof(buf), "not writable (protect=%s)", mbi_protect_label(mbi.Protect));
+                return buf;
+            }
+        } else if (!mbi_allows_read(mbi.Protect)) {
+            char buf[64];
+            std::snprintf(buf, sizeof(buf), "not readable (protect=%s)", mbi_protect_label(mbi.Protect));
+            return buf;
+        }
+        const auto* begin = static_cast<const BYTE*>(addr);
+        const auto* regionEnd = static_cast<const BYTE*>(mbi.BaseAddress) + mbi.RegionSize;
+        if (begin + size > regionEnd) {
+            return "bytes span past region end";
+        }
+        return "access denied";
     }
 
     size_t get_accessible_size(void* addr, size_t requested_size, bool write) {
