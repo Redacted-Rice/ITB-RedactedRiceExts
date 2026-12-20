@@ -37,7 +37,7 @@ end
 
 -- Mech type id strings for hangar slots 0..2
 -- Returns a lua 1 based index array of mech types (1..3)
-function MemhackHangarUi:getSelectedMechTypeIds()
+function MemhackHangarUi:getSelectedMechTypes()
 	local vec = self:getPawnVector()
 	local slotCount = math.min(vec:getSize(), 3)
 	local mechs = {}
@@ -123,9 +123,6 @@ function MemhackHangarUi:replacePawnWithPawn(index, vPawn)
 		return nil, string.format("failed to write hangar slot[%d]", index)
 	end
 	MemhackHangarUi._retainedFactoryPawns[index] = vPawn
-
-	-- Refresh the selected mech types in the modloader apis
-	HangarRefreshSelectedMechs()
 	return vPawn, nil
 end
 
