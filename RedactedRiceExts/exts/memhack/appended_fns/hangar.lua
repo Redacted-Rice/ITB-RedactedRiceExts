@@ -18,7 +18,7 @@ function hangar._patchForMemhack()
 				return mechIds
 			end
 		end
-		return hangar._originGetSelectedMechs()
+		return hangar:_originGetSelectedMechs()
 	end
 
 	logger.logInfo(SUBMODULE, "patched modApi.hangar for memhack")
