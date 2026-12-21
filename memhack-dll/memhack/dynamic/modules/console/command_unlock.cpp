@@ -6,6 +6,7 @@
 #include "lua_entry.h"
 #include "../../internal/invoke/guarded_invoke.h"
 #include "../get_profile/resolve.h"
+#include "../../internal/scan/branch_scan.h"
 #include "../../internal/scan/exe_scan.h"
 #include "../../../log.h"
 
@@ -14,6 +15,14 @@
 namespace dynamic::console::command_unlock {
 
 namespace {
+
+namespace x86 = dynamic::scan::x86;
+
+constexpr std::uint32_t kBranchActionScanSpan = 0x100u;
+constexpr std::uint32_t kNearCallSiteMinRemainingBytes = 12u;
+constexpr std::uint32_t kPostCallPatternScanEnd = 24u;
+constexpr std::uint32_t kAddEspImm8InsnBytes = 3u;
+constexpr std::uint8_t kMovEaxToEcx = 0xC8;
 
 bool match_profile_action(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*strRva*/, std::uint32_t refRva,
 	void* result) {
@@ -27,7 +36,7 @@ bool match_profile_action(const dynamic::xref_walk::WalkContext& ctx, std::uint3
 
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
 	RvaRange branchWindow{};
-	if (!clip_text_span(exe, branch, 0x100u, &branchWindow)) {
+	if (!clip_text_span(exe, branch, kBranchActionScanSpan, &branchWindow)) {
 		return false;
 	}
 
@@ -37,8 +46,8 @@ bool match_profile_action(const dynamic::xref_walk::WalkContext& ctx, std::uint3
 		getterRva = exe_va_to_rva(exe, profileGetter.fn());
 	}
 
-	for (std::uint32_t rva = branchWindow.begin; rva + 12 <= branchWindow.end; ++rva) {
-		if (base[rva] != 0xE8) {
+	for (std::uint32_t rva = branchWindow.begin; rva + kNearCallSiteMinRemainingBytes <= branchWindow.end; ++rva) {
+		if (base[rva] != x86::kOpNearCall) {
 			continue;
 		}
 		const std::uint32_t tgt = exe_decode_near_call_rva(exe, rva);
@@ -49,12 +58,12 @@ bool match_profile_action(const dynamic::xref_walk::WalkContext& ctx, std::uint3
 			continue;
 		}
 
-		std::uint32_t scan = rva + 5;
-		const std::uint32_t scanEnd = rva + 24;
-		if (scan + 3 < scanEnd && base[scan] == 0x83 && base[scan + 1] == 0xC4) {
-			scan += 3;
+		std::uint32_t scan = rva + x86::kBytesAfterNearCallSite;
+		const std::uint32_t scanEnd = rva + kPostCallPatternScanEnd;
+		if (scan + kAddEspImm8InsnBytes < scanEnd && base[scan] == x86::kOpAdd && base[scan + 1] == 0xC4) {
+			scan += kAddEspImm8InsnBytes;
 		}
-		if (scan + 2 >= scanEnd || base[scan] != 0x8B || base[scan + 1] != 0xC8) {
+		if (scan + x86::kTestAlEncodingBytes >= scanEnd || base[scan] != x86::kOpMov || base[scan + 1] != kMovEaxToEcx) {
 			continue;
 		}
 		const std::uint32_t actionCall = dynamic::scan::next_near_call_site(exe, scan + 2, scanEnd);

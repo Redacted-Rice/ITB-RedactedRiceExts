@@ -4,6 +4,7 @@
 // Bind time scans and helpers of loaded Breach.exe
 
 #include "../../../process.h"
+#include "x86_instructions.h"
 
 #include <cstddef>
 #include <cstdint>

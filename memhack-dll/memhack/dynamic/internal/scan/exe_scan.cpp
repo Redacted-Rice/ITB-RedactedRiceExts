@@ -4,6 +4,8 @@
 
 #include <cstring>
 
+namespace x86 = dynamic::scan::x86;
+
 bool read_u8(uintptr_t addr, uint8_t& out) {
 	if (!SafeMemory::is_access_allowed(reinterpret_cast<void*>(addr), 1, false)) {
 		return false;
@@ -37,14 +39,14 @@ bool bytes_equal_at(uintptr_t addr, const std::uint8_t* expected, std::size_t le
 
 uintptr_t call_target_at(uintptr_t codeAddr) {
 	uint8_t op = 0;
-	if (!read_u8(codeAddr, op) || op != 0xE8) {
+	if (!read_u8(codeAddr, op) || op != x86::kOpNearCall) {
 		return 0;
 	}
 	int32_t rel = 0;
 	if (!read_s32(codeAddr + 1, rel)) {
 		return 0;
 	}
-	return codeAddr + 5 + static_cast<uintptr_t>(static_cast<intptr_t>(rel));
+	return codeAddr + x86::kNearCallSize + static_cast<uintptr_t>(static_cast<intptr_t>(rel));
 }
 
 bool same_code_addr(uintptr_t a, uintptr_t b, uintptr_t imageBase) {
@@ -59,7 +61,7 @@ bool same_code_addr(uintptr_t a, uintptr_t b, uintptr_t imageBase) {
 
 bool is_near_call_to(uintptr_t at, uintptr_t target, uintptr_t imageBase) {
 	uint8_t op = 0;
-	if (!read_u8(at, op) || op != 0xE8) {
+	if (!read_u8(at, op) || op != x86::kOpNearCall) {
 		return false;
 	}
 	return same_code_addr(call_target_at(at), target, imageBase);
@@ -337,10 +339,10 @@ std::vector<std::uint32_t> exe_text_imm32_va_refs(const ExeImageInfo& exe, std::
 	const std::uint32_t textRva = text->rva;
 	const std::uint32_t textSize = text->virtualSize;
 
-	for (std::uint32_t i = 0; i + 5 <= textSize; ++i) {
+	for (std::uint32_t i = 0; i + x86::kPushImm32Size <= textSize; ++i) {
 		const std::uint32_t rva = textRva + i;
 		const std::uint8_t* p = base + rva;
-		if (p[0] == 0x68) {
+		if (p[0] == x86::kOpPushImm32) {
 			std::uint32_t imm = 0;
 			std::memcpy(&imm, p + 1, sizeof(imm));
 			if (imm == targetVa) {
@@ -348,7 +350,7 @@ std::vector<std::uint32_t> exe_text_imm32_va_refs(const ExeImageInfo& exe, std::
 			}
 			continue;
 		}
-		if (i + 6 <= textSize && p[0] == 0xFF && p[1] == 0x35) {
+		if (i + x86::kAbsIndImm32InsnSize <= textSize && p[0] == 0xFF && p[1] == 0x35) {
 			std::uint32_t imm = 0;
 			std::memcpy(&imm, p + 2, sizeof(imm));
 			if (imm == targetVa) {
@@ -423,8 +425,8 @@ bool exe_text_body_calls_va(const ExeImageInfo& exe, std::uint32_t funcStartRva,
 		return false;
 	}
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	for (std::uint32_t rva = funcStartRva; rva + 5 <= endRva; ++rva) {
-		if (base[rva] != 0xE8) {
+	for (std::uint32_t rva = funcStartRva; rva + x86::kNearCallSize <= endRva; ++rva) {
+		if (base[rva] != x86::kOpNearCall) {
 			continue;
 		}
 		const uintptr_t callVa = exe.base + rva;

@@ -2,6 +2,7 @@
 #define DYNAMIC_SCAN_BRANCH_SCAN_H
 
 #include "exe_scan.h"
+#include "x86_instructions.h"
 
 #include <cstdint>
 #include <vector>
