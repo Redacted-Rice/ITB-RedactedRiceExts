@@ -3,7 +3,6 @@
 #include "../common/layout.h"
 #include "matchers.h"
 #include "../../internal/discovery/single_handler.h"
-#include "../../internal/scan/branch_scan.h"
 #include "lua_entry.h"
 #include "../../internal/invoke/guarded_invoke.h"
 #include "../common/game_objects.h"

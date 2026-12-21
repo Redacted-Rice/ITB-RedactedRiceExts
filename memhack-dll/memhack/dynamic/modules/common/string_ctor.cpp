@@ -2,6 +2,7 @@
 #include "string_ctor.h"
 #include "anchors/null_resource_anchor.h"
 #include "../../internal/scan/exe_scan.h"
+#include "../../../process.h"
 #include "../../../log.h"
 
 #include <string>
@@ -13,9 +14,20 @@ namespace {
 constexpr size_t kInitScan = 0x600;
 
 uintptr_t discover_string_assign_from_init(uintptr_t initAddr, uintptr_t resolverAddr, uintptr_t imageBase) {
+	ExeImageInfo exe{};
+	if (!get_exe_image_info(exe)) {
+		return 0;
+	}
+	RvaRange scan{};
+	if (!exe_clip_section_span(exe, ExePeSection::Text, exe_va_to_rva(exe, initAddr),
+	        static_cast<std::uint32_t>(kInitScan), &scan)) {
+		return 0;
+	}
+	const uintptr_t scanStart = exe_rva_to_va(exe, scan.begin);
+	const size_t scanSpan = scan.span();
 	size_t resolverOff = static_cast<size_t>(-1);
-	for (size_t off = 0; off + 5 <= kInitScan; ++off) {
-		if (is_near_call_to(initAddr + off, resolverAddr, imageBase)) {
+	for (size_t off = 0; off + 5 <= scanSpan; ++off) {
+		if (is_near_call_to(scanStart + off, resolverAddr, imageBase)) {
 			resolverOff = off;
 			break;
 		}
@@ -25,7 +37,10 @@ uintptr_t discover_string_assign_from_init(uintptr_t initAddr, uintptr_t resolve
 	}
 	// Walk init backward from the resolver call. First other E8 is string assign (FUN_00407e70 on GOG).
 	for (size_t off = resolverOff; off > 0; --off) {
-		const uintptr_t at = initAddr + off - 1;
+		const uintptr_t at = scanStart + off - 1;
+		if (at < scanStart) {
+			break;
+		}
 		uint8_t op = 0;
 		if (!read_u8(at, op) || op != 0xE8) {
 			continue;

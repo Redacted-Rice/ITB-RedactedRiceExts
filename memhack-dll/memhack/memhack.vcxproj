@@ -212,6 +212,7 @@
     <ClCompile Include="dynamic\internal\scan\branch_scan.cpp" />
     <ClCompile Include="dynamic\internal\discovery\single_handler.cpp" />
     <ClCompile Include="dynamic\internal\discovery\string_handler.cpp" />
+    <ClCompile Include="dynamic\modules\console\console_branch_scan.cpp" />
     <ClCompile Include="dynamic\modules\console\matchers.cpp" />
     <ClCompile Include="dynamic\modules\console\lua_entry.cpp" />
     <ClCompile Include="dynamic\modules\common\anchors\null_resource_anchor.cpp" />
@@ -278,6 +279,7 @@
     <ClInclude Include="dynamic\internal\scan\branch_scan.h" />
     <ClInclude Include="dynamic\internal\discovery\single_handler.h" />
     <ClInclude Include="dynamic\internal\discovery\string_handler.h" />
+    <ClInclude Include="dynamic\modules\console\console_branch_scan.h" />
     <ClInclude Include="dynamic\modules\console\matchers.h" />
     <ClInclude Include="dynamic\modules\console\lua_entry.h" />
     <ClInclude Include="dynamic\modules\common\anchors\null_resource_anchor.h" />

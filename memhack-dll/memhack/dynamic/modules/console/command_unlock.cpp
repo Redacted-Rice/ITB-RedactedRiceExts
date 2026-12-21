@@ -2,7 +2,7 @@
 #include "command_unlock.h"
 #include "matchers.h"
 #include "../../internal/discovery/single_handler.h"
-#include "../../internal/scan/branch_scan.h"
+#include "console_branch_scan.h"
 #include "lua_entry.h"
 #include "../../internal/invoke/guarded_invoke.h"
 #include "../get_profile/resolve.h"
@@ -21,12 +21,15 @@ bool match_profile_action(const dynamic::xref_walk::WalkContext& ctx, std::uint3
 	auto* out = static_cast<dynamic::console::HandlerMatch*>(result);
 
 	std::uint32_t branch = 0;
-	if (!dynamic::scan::find_console_branch_body(exe, refRva, &branch)) {
+	if (!find_branch_body(exe, refRva, &branch)) {
 		return false;
 	}
 
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	const std::uint32_t end = branch + 0x100u;
+	RvaRange branchWindow{};
+	if (!clip_text_span(exe, branch, 0x100u, &branchWindow)) {
+		return false;
+	}
 
 	std::uint32_t getterRva = 0;
 	auto& profileGetter = dynamic::get_profile::GetProfile::instance();
@@ -34,7 +37,7 @@ bool match_profile_action(const dynamic::xref_walk::WalkContext& ctx, std::uint3
 		getterRva = exe_va_to_rva(exe, profileGetter.fn());
 	}
 
-	for (std::uint32_t rva = branch; rva + 12 <= end; ++rva) {
+	for (std::uint32_t rva = branchWindow.begin; rva + 12 <= branchWindow.end; ++rva) {
 		if (base[rva] != 0xE8) {
 			continue;
 		}

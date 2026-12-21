@@ -3,7 +3,7 @@
 #include "../common/layout.h"
 #include "matchers.h"
 #include "../../internal/discovery/single_handler.h"
-#include "../../internal/scan/branch_scan.h"
+#include "console_branch_scan.h"
 #include "lua_entry.h"
 #include "../../internal/invoke/guarded_invoke.h"
 #include "../common/game_objects.h"
@@ -21,8 +21,11 @@ constexpr std::uint32_t kTailWindow = 0x60;
 
 bool find_jne_tail(const ExeImageInfo& exe, std::uint32_t pushRefRva, std::uint32_t* outTail) {
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	const std::uint32_t end = pushRefRva + kBranchWindow;
-	for (std::uint32_t rva = pushRefRva; rva + 8 <= end; ++rva) {
+	RvaRange window{};
+	if (!clip_text_span(exe, pushRefRva, kBranchWindow, &window)) {
+		return false;
+	}
+	for (std::uint32_t rva = window.begin; rva + 8 <= window.end; ++rva) {
 		if (base[rva] != 0x84 || base[rva + 1] != 0xC0) {
 			continue;
 		}
@@ -52,10 +55,14 @@ bool match_win(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*strRv
 	if (!find_jne_tail(exe, refRva, &tail)) {
 		return false;
 	}
-	if (!dynamic::scan::branch_contains_disp32(exe, tail, 0x20u, kBattleWinKindDisp)) {
+	if (!text_span_contains_disp32(exe, tail, 0x20u, kBattleWinKindDisp)) {
 		return false;
 	}
-	const std::uint32_t callSite = dynamic::scan::next_near_call_site(exe, tail, tail + kTailWindow);
+	RvaRange tailWindow{};
+	if (!clip_text_span(exe, tail, kTailWindow, &tailWindow)) {
+		return false;
+	}
+	const std::uint32_t callSite = dynamic::scan::next_near_call_site(exe, tailWindow.begin, tailWindow.end);
 	if (callSite == 0) {
 		return false;
 	}
@@ -63,7 +70,7 @@ bool match_win(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*strRv
 	if (handlerRva == 0) {
 		return false;
 	}
-	if (!dynamic::scan::branch_contains_disp32(exe, tail, kTailWindow, kBattleWinFlagDisp)) {
+	if (!dynamic::scan::range_contains_disp32(exe, tailWindow, kBattleWinFlagDisp)) {
 		return false;
 	}
 	out->handlerRva = handlerRva;

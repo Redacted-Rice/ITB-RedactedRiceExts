@@ -4,7 +4,7 @@
 #include "lua_entry.h"
 #include "../../internal/discovery/single_handler.h"
 #include "../../internal/invoke/guarded_invoke.h"
-#include "../../internal/scan/branch_scan.h"
+#include "console_branch_scan.h"
 #include "../../internal/scan/exe_scan.h"
 #include "../../internal/scan/xref_walk.h"
 #include "../common/game_objects.h"
@@ -34,23 +34,23 @@ bool match_secret(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*st
 	if (dispatchFn == 0) {
 		return false;
 	}
-	if (!dynamic::scan::branch_contains_disp32(exe, dispatchFn, 0xA00u, kBattleWinFlagDisp)) {
+	if (!text_span_contains_disp32(exe, dispatchFn, 0xA00u, kBattleWinFlagDisp)) {
 		return false;
 	}
 
 	std::uint32_t body = 0;
-	if (!dynamic::scan::find_console_branch_body(exe, refRva, &body)) {
+	if (!find_branch_body(exe, refRva, &body)) {
 		return false;
 	}
 
 	std::uint32_t gateRva = 0;
 	std::uint32_t actRva = 0;
-	if (!dynamic::scan::find_seh_call_pair_after_u8_test(exe, body, kBranchHandlerSpan, kMaxBytesAfterGateCall,
-		&gateRva, &actRva)) {
+	if (!text_span_find_seh_call_pair_after_u8_test(exe, body, kBranchHandlerSpan, kMaxBytesAfterGateCall, &gateRva,
+	        &actRva)) {
 		return false;
 	}
-	if (!dynamic::scan::function_contains_disp32(exe, gateRva, kGateBodyScan, kBattleSecretGateFieldDisp)
-	    || !dynamic::scan::function_contains_disp32(exe, actRva, kActBodyScan, kBattleSecretCompleteDisp)) {
+	if (!text_span_contains_disp32(exe, gateRva, kGateBodyScan, kBattleSecretGateFieldDisp)
+	    || !text_span_contains_disp32(exe, actRva, kActBodyScan, kBattleSecretCompleteDisp)) {
 		return false;
 	}
 

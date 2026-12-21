@@ -172,18 +172,13 @@ bool reloc_is_abs_mem_op(const ExeImageInfo& exe, std::uint32_t immRva, std::uin
 void collect_abs_mem_load_slots(const ExeImageInfo& exe, const std::unordered_set<std::uint32_t>& relocRvas,
 	std::uint32_t fnRva, std::size_t maxScan, std::vector<std::uint32_t>& outSlotVas, lua_State* L) {
 	outSlotVas.clear();
-	const ExeImageSection* text = exe_text_section(exe);
-	if (!text || fnRva < text->rva) {
+	RvaRange scanRange{};
+	if (!exe_clip_section_span(exe, ExePeSection::Text, fnRva, static_cast<std::uint32_t>(maxScan), &scanRange)) {
 		return;
-	}
-	const std::uint32_t textEnd = text->rva + text->virtualSize;
-	std::uint32_t endRva = fnRva + static_cast<std::uint32_t>(maxScan);
-	if (endRva > textEnd) {
-		endRva = textEnd;
 	}
 
 	std::unordered_set<std::uint32_t> seen;
-	for (std::uint32_t rva = fnRva; rva + 5 <= endRva;) {
+	for (std::uint32_t rva = scanRange.begin; rva + 5 <= scanRange.end;) {
 		std::uint32_t immVa = 0;
 		std::uint32_t immRva = 0;
 		std::size_t insnLen = 0;

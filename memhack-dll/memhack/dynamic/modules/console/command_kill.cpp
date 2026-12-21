@@ -3,7 +3,7 @@
 #include "../common/layout.h"
 #include "matchers.h"
 #include "../../internal/discovery/single_handler.h"
-#include "../../internal/scan/branch_scan.h"
+#include "console_branch_scan.h"
 #include "lua_entry.h"
 #include "../../internal/invoke/guarded_invoke.h"
 #include "../common/game_objects.h"
@@ -34,11 +34,11 @@ bool match_kill(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*strR
 	auto* out = static_cast<dynamic::console::HandlerMatch*>(result);
 
 	std::uint32_t body = 0;
-	if (!dynamic::scan::find_console_branch_body(exe, refRva, &body)) {
+	if (!find_branch_body(exe, refRva, &body)) {
 		return false;
 	}
 	std::uint32_t tgt = 0;
-	if (!dynamic::scan::find_near_call_target_after_push_imm8(exe, body, kBodySpan, kBattleKillStackArg, &tgt)
+	if (!text_span_find_near_call_after_push_imm8(exe, body, kBodySpan, kBattleKillStackArg, &tgt)
 	    || !match_kill_handler_prefix(exe, tgt)) {
 		return false;
 	}

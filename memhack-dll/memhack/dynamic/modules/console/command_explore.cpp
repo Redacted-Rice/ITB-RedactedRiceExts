@@ -3,7 +3,7 @@
 #include "../common/layout.h"
 #include "matchers.h"
 #include "../../internal/discovery/single_handler.h"
-#include "../../internal/scan/branch_scan.h"
+#include "console_branch_scan.h"
 #include "lua_entry.h"
 #include "../../internal/invoke/guarded_invoke.h"
 #include "../common/game_objects.h"
@@ -22,13 +22,19 @@ namespace {
 
 // Explore handler touches ExploreMap island vector begin/end (object offsets in layout.h).
 bool search_island_vector_offsets(const ExeImageInfo& exe, std::uint32_t fnRva, std::uint32_t fnSpan) {
-	return dynamic::scan::function_contains_disp32(exe, fnRva, fnSpan, kExploreMapIslandVectorBeginDisp)
-	       && dynamic::scan::function_contains_disp32(exe, fnRva, fnSpan, kExploreMapIslandVectorEndDisp);
+	RvaRange fnBody{};
+	if (!clip_text_span(exe, fnRva, fnSpan, &fnBody)) {
+		return false;
+	}
+	return dynamic::scan::range_contains_disp32(exe, fnBody, kExploreMapIslandVectorBeginDisp)
+	       && dynamic::scan::range_contains_disp32(exe, fnBody, kExploreMapIslandVectorEndDisp);
 }
 
 bool search_handler_from_ref(const ExeImageInfo& exe, std::uint32_t refRva, std::uint32_t* handlerRva) {
 	std::vector<dynamic::scan::NearCallSite> sites;
-	dynamic::scan::collect_near_call_sites(exe, refRva, refRva + 0x220, &sites);
+	if (!text_span_collect_near_calls(exe, refRva, 0x220, &sites)) {
+		return false;
+	}
 
 	for (std::size_t i = 0; i + 1 < sites.size(); ++i) {
 		const std::uint32_t t1 = sites[i].targetRva;
