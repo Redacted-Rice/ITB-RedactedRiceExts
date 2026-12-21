@@ -228,8 +228,14 @@ function M.setupGlobals()
 	_G.modApi.events.onDeploymentPhaseStart = { subscribe = function() end }
 	_G.modApi.events.onDeploymentPhaseEnd = { subscribe = function() end }
 	_G.modApi.runLater = _G.modApi.runLater or function(_, fn) fn() end
+	_G.modApi.hangar = _G.modApi.hangar or {
+		getSelectedMechs = function()
+			return {}
+		end,
+	}
 	-- onModsFirstLoaded fires immediately to initialize structs
 	_G.modApi.events.onModsFirstLoaded = { subscribe = function(self, fn) if fn then fn() end end }
+	_G.modApi.events.onModsInitialized = _G.modApi.events.onModsInitialized or { subscribe = function() end }
 
 	_G.Event = _G.Event or setmetatable({
 		buildErrorMessage = function(prefix, errorMsg, ...)
