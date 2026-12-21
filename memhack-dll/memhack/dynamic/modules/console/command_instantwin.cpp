@@ -4,12 +4,12 @@
 #include "../../internal/scan/exe_scan.h"
 #include "matchers.h"
 #include "../../internal/discovery/single_handler.h"
-#include "../../internal/scan/branch_scan.h"
+#include "console_branch_scan.h"
 #include "lua_entry.h"
 #include "../../internal/invoke/guarded_invoke.h"
 #include "../common/game_objects.h"
+#include "../../internal/scan/branch_scan.h"
 
-#include <cstring>
 #include "../../../safememory.h"
 
 namespace dynamic::console::command_instantwin {
@@ -23,30 +23,26 @@ bool match_instantwin(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t 
 
 	constexpr std::uint32_t kWindow = 0x60;
 	std::uint32_t body = 0;
-	if (!dynamic::scan::find_console_branch_body(exe, refRva, &body)) {
+	if (!find_branch_body(exe, refRva, &body)) {
 		return false;
 	}
-	if (!dynamic::scan::branch_contains_disp32(exe, body, kWindow, kBattleWinFlagDisp)) {
+	RvaRange bodyWindow{};
+	if (!clip_text_span(exe, body, kWindow, &bodyWindow)) {
 		return false;
 	}
-	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	std::uint32_t store = 0;
-	const std::uint8_t kFlagStore[4] = {
-		static_cast<std::uint8_t>(kBattleWinFlagDisp),
-		static_cast<std::uint8_t>(kBattleWinFlagDisp >> 8),
-		static_cast<std::uint8_t>(kBattleWinFlagDisp >> 16),
-		static_cast<std::uint8_t>(kBattleWinFlagDisp >> 24),
-	};
-	for (std::uint32_t i = 0; i + 4 <= kWindow; ++i) {
-		if (std::memcmp(base + body + i, kFlagStore, 4) == 0) {
-			store = body + i + 4;
-			break;
-		}
+	if (!dynamic::scan::range_contains_disp32(exe, bodyWindow, kBattleWinFlagDisp)) {
+		return false;
 	}
+	const std::uint32_t flagRva = dynamic::scan::range_find_u32_le_rva(exe, bodyWindow, kBattleWinFlagDisp);
+	const std::uint32_t store = flagRva != 0 ? (flagRva + 4u) : 0u;
 	if (store == 0) {
 		return false;
 	}
-	const std::uint32_t callSite = dynamic::scan::next_near_call_site(exe, store, store + 0x20u);
+	if (store + 5 > bodyWindow.end) {
+		return false;
+	}
+	const std::uint32_t searchEnd = (store + 0x20u < bodyWindow.end) ? (store + 0x20u) : bodyWindow.end;
+	const std::uint32_t callSite = dynamic::scan::next_near_call_site(exe, store, searchEnd);
 	if (callSite == 0) {
 		return false;
 	}

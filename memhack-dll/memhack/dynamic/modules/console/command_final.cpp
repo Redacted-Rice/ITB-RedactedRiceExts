@@ -3,7 +3,7 @@
 #include "../common/layout.h"
 #include "matchers.h"
 #include "../../internal/discovery/single_handler.h"
-#include "../../internal/scan/branch_scan.h"
+#include "console_branch_scan.h"
 #include "lua_entry.h"
 #include "../../internal/invoke/guarded_invoke.h"
 #include "../common/game_objects.h"
@@ -21,8 +21,8 @@ bool match_final(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*str
 	if (!dynamic::console::search_map_handler_loose(exe, refRva, &handlerRva)) {
 		return false;
 	}
-	if (!dynamic::scan::branch_contains_disp32(exe, refRva, 0x220u, kExploreMapFinalFlagDisp)
-	    && !dynamic::scan::branch_contains_disp32(exe, handlerRva, 0x200u, kExploreMapFinalFlagDisp)) {
+	if (!text_span_contains_disp32(exe, refRva, 0x220u, kExploreMapFinalFlagDisp)
+	    && !text_span_contains_disp32(exe, handlerRva, 0x200u, kExploreMapFinalFlagDisp)) {
 		return false;
 	}
 	out->handlerRva = handlerRva;

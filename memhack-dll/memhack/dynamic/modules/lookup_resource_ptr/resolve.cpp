@@ -27,12 +27,13 @@ uintptr_t discover_map_context(uintptr_t initAddr, uintptr_t resolverAddr, uintp
 	if (!get_exe_image_info(exe)) {
 		return 0;
 	}
-	std::uint32_t initRva = exe_va_to_rva(exe, initAddr);
-	std::uint32_t scanSpan = static_cast<std::uint32_t>(kInitScan);
-	if (!exe_clip_rva_span(exe, ".text", initRva, scanSpan, &initRva, &scanSpan)) {
+	RvaRange scan{};
+	if (!exe_clip_section_span(exe, ExePeSection::Text, exe_va_to_rva(exe, initAddr),
+	        static_cast<std::uint32_t>(kInitScan), &scan)) {
 		return 0;
 	}
-	const uintptr_t scanStart = exe_rva_to_va(exe, initRva);
+	const uintptr_t scanStart = exe_rva_to_va(exe, scan.begin);
+	const size_t scanSpan = scan.span();
 	for (size_t off = 0; off + 5 <= scanSpan; ++off) {
 		const uintptr_t at = scanStart + off;
 		const uintptr_t target = call_target_at(at);

@@ -9,6 +9,32 @@
 #include <cstdint>
 #include <vector>
 
+enum class ExePeSection : std::uint8_t { Text, RData, Data };
+
+struct RvaRange {
+	std::uint32_t begin = 0;
+	std::uint32_t end = 0;
+
+	bool valid() const { return end > begin; }
+	std::uint32_t span() const { return end - begin; }
+
+	static RvaRange from_span(std::uint32_t beginRva, std::uint32_t span) {
+		return { beginRva, beginRva + span };
+	}
+};
+
+const char* exe_pe_section_name(ExePeSection section);
+
+const ExeImageSection* exe_pe_section(const ExeImageInfo& exe, ExePeSection section);
+
+// Clip [beginRva, beginRva + requestSpan) into a PE section. beginRva must lie inside the section
+bool exe_clip_section_span(const ExeImageInfo& exe, ExePeSection section, std::uint32_t beginRva,
+	std::uint32_t requestSpan, RvaRange* out);
+
+// Clip [beginRva, endRva) to section overlap
+bool exe_clip_section_range(const ExeImageInfo& exe, ExePeSection section, std::uint32_t beginRva,
+	std::uint32_t endRva, RvaRange* out);
+
 bool read_u8(uintptr_t addr, uint8_t& out);
 
 bool read_s32(uintptr_t addr, int32_t& out);

@@ -155,12 +155,28 @@ std::uintptr_t exe_rva_to_va(const ExeImageInfo& exe, std::uint32_t rva) {
 	return exe.base + rva;
 }
 
+const char* exe_pe_section_name(ExePeSection section) {
+	switch (section) {
+	case ExePeSection::Text:
+		return ".text";
+	case ExePeSection::RData:
+		return ".rdata";
+	case ExePeSection::Data:
+		return ".data";
+	}
+	return "";
+}
+
+const ExeImageSection* exe_pe_section(const ExeImageInfo& exe, ExePeSection section) {
+	return find_exe_section(exe, exe_pe_section_name(section));
+}
+
 const ExeImageSection* exe_text_section(const ExeImageInfo& exe) {
-	return find_exe_section(exe, ".text");
+	return exe_pe_section(exe, ExePeSection::Text);
 }
 
 const ExeImageSection* exe_rdata_section(const ExeImageInfo& exe) {
-	return find_exe_section(exe, ".rdata");
+	return exe_pe_section(exe, ExePeSection::RData);
 }
 
 bool exe_clip_rva_span(const ExeImageInfo& exe, const char* sectionName, std::uint32_t beginRva,
@@ -206,6 +222,27 @@ bool exe_clip_rva_range(const ExeImageInfo& exe, const char* sectionName, std::u
 	*outBeginRva = clippedBegin;
 	*outEndRva = clippedEnd;
 	return true;
+}
+
+bool exe_clip_section_span(const ExeImageInfo& exe, ExePeSection section, std::uint32_t beginRva,
+	std::uint32_t requestSpan, RvaRange* out) {
+	if (!out) {
+		return false;
+	}
+	std::uint32_t clippedSpan = 0;
+	if (!exe_clip_rva_span(exe, exe_pe_section_name(section), beginRva, requestSpan, &out->begin, &clippedSpan)) {
+		return false;
+	}
+	out->end = out->begin + clippedSpan;
+	return out->valid();
+}
+
+bool exe_clip_section_range(const ExeImageInfo& exe, ExePeSection section, std::uint32_t beginRva,
+	std::uint32_t endRva, RvaRange* out) {
+	if (!out) {
+		return false;
+	}
+	return exe_clip_rva_range(exe, exe_pe_section_name(section), beginRva, endRva, &out->begin, &out->end);
 }
 
 bool exe_has_highlow_reloc(const ExeImageInfo& exe, std::uint32_t rva) {
@@ -264,13 +301,13 @@ std::vector<std::uint32_t> exe_find_cstr_rvas(const ExeImageInfo& exe, const cha
 	}
 	const size_t len = std::strlen(literal);
 
-	const ExeImageSection* rdata = exe_rdata_section(exe);
+	const ExeImageSection* rdata = exe_pe_section(exe, ExePeSection::RData);
 	if (rdata) {
 		auto addrs = find_string_in_range(rdata->start, rdata->virtualSize, literal, len);
 		hits = rva_hits_from_addrs(exe, addrs);
 	}
 	if (hits.empty()) {
-		const ExeImageSection* data = find_exe_section(exe, ".data");
+		const ExeImageSection* data = exe_pe_section(exe, ExePeSection::Data);
 		if (data) {
 			auto addrs = find_string_in_range(data->start, data->virtualSize, literal, len);
 			hits = rva_hits_from_addrs(exe, addrs);

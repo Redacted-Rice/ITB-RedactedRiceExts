@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "matchers.h"
 #include "console.h"
-#include "../../internal/scan/branch_scan.h"
+#include "console_branch_scan.h"
 
 namespace dynamic::console {
 
@@ -21,7 +21,7 @@ bool search_map_handler_loose(const ExeImageInfo& exe, std::uint32_t pushRefRva,
 		return false;
 	}
 	// First SEH is the token compare helper. Second is the map action.
-	if (!dynamic::scan::nth_seh_call_target_in_window(exe, pushRefRva, 0x220u, 1u, handlerRva)) {
+	if (!text_span_nth_seh_call_target(exe, pushRefRva, 0x220u, 1u, handlerRva)) {
 		return false;
 	}
 	return true;
