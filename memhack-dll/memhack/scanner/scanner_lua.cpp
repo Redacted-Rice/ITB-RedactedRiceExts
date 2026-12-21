@@ -313,6 +313,80 @@ void pushSequenceValueToLua(lua_State* L, Scanner* scanner, const ScanResult& re
 	}
 }
 
+enum class ScannerRegionMode {
+	All,
+	Heap,
+	ExeSections,
+};
+
+static void pushExeSectionNames(lua_State* L, int tableIndex,
+	std::vector<std::string, ScannerAllocator<std::string>>& outSections) {
+	const int tableAt = lua_gettop(L);
+	const int entryCount = (int)lua_objlen(L, tableAt);
+	if (entryCount < 1) {
+		luaL_error(L, "regions table must contain at least one PE section name");
+	}
+
+	for (int i = 1; i <= entryCount; ++i) {
+		lua_rawgeti(L, tableAt, i);
+		if (!lua_isstring(L, -1)) {
+			luaL_error(L, "regions table entries must be strings");
+		}
+		const char* sectionName = lua_tostring(L, -1);
+		if (!sectionName || sectionName[0] == '\0') {
+			luaL_error(L, "regions table entries must be non-empty strings");
+		}
+		std::string lowerName = toLower(sectionName);
+		if (lowerName == "heap" || lowerName == "all") {
+			luaL_error(L, "regions table entries must be PE section names (not \"heap\" or \"all\")");
+		}
+		outSections.emplace_back(sectionName);
+		lua_pop(L, 1);
+	}
+}
+
+static bool parseRegionsOption(lua_State* L, int tableIndex, ScannerRegionMode& outMode,
+	std::vector<std::string, ScannerAllocator<std::string>>& outSections) {
+	lua_getfield(L, tableIndex, "regions");
+	if (lua_isnil(L, -1)) {
+		lua_pop(L, 1);
+		outMode = ScannerRegionMode::All;
+		return true;
+	}
+
+	if (lua_isstring(L, -1)) {
+		const char* regionSpec = lua_tostring(L, -1);
+		if (!regionSpec || regionSpec[0] == '\0') {
+			lua_pop(L, 1);
+			luaL_error(L, "regions string must be non-empty");
+			return false;
+		}
+
+		std::string lowerSpec = toLower(regionSpec);
+		if (lowerSpec == "all") {
+			outMode = ScannerRegionMode::All;
+		} else if (lowerSpec == "heap") {
+			outMode = ScannerRegionMode::Heap;
+		} else {
+			outMode = ScannerRegionMode::ExeSections;
+			outSections.emplace_back(regionSpec);
+		}
+		lua_pop(L, 1);
+		return true;
+	}
+
+	if (lua_istable(L, -1)) {
+		outMode = ScannerRegionMode::ExeSections;
+		pushExeSectionNames(L, lua_gettop(L), outSections);
+		lua_pop(L, 1);
+		return true;
+	}
+
+	lua_pop(L, 1);
+	luaL_error(L, "regions must be \"all\", \"heap\", a PE section name, or an array of section names");
+	return false;
+}
+
 int scanner_create(lua_State* L) {
 	// Get data type
 	const char* dataTypeStr = luaL_checkstring(L, 1);
@@ -322,7 +396,8 @@ int scanner_create(lua_State* L) {
 	size_t maxResults = 100000;
 	size_t alignment = 0;
 	bool checkTiming = false;
-	bool heapOnly = false;
+	ScannerRegionMode regionMode = ScannerRegionMode::All;
+	std::vector<std::string, ScannerAllocator<std::string>> exeSections;
 
 	if (lua_istable(L, 2)) {
 		lua_pushstring(L, "maxResults");
@@ -358,12 +433,9 @@ int scanner_create(lua_State* L) {
 		}
 		lua_pop(L, 1);
 
-		lua_pushstring(L, "heapOnly");
-		lua_gettable(L, 2);
-		if (lua_isboolean(L, -1)) {
-			heapOnly = lua_toboolean(L, -1);
+		if (!parseRegionsOption(L, 2, regionMode, exeSections)) {
+			return 0;
 		}
-		lua_pop(L, 1);
 	}
 
 	// Create appropriate scanner based on data type
@@ -396,7 +468,11 @@ int scanner_create(lua_State* L) {
 
 	// Set timing option
 	scanner->setCheckTiming(checkTiming);
-	scanner->setHeapOnly(heapOnly);
+	if (regionMode == ScannerRegionMode::Heap) {
+		scanner->setHeapOnly(true);
+	} else if (regionMode == ScannerRegionMode::ExeSections) {
+		scanner->setExeSections(exeSections);
+	}
 
 	// Set metatable for garbage collection
 	luaL_getmetatable(L, "Scanner");

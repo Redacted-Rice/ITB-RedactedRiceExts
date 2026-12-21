@@ -380,7 +380,10 @@ function time_traveler:_scanForTimeTraveler()
 				storageKey, scanId, data.prevTimelines + 1, data.xp, data.level)
 
 			local structDef = buildPilotScanStruct(scanId, data)
-			local scanner = memhack.dll.scanner.new("struct", {checkTiming = cplus_plus_ex.DEBUG.TIME_TRAVELER})
+			local scanner = memhack.dll.scanner.new("struct", {
+				checkTiming = cplus_plus_ex.DEBUG.TIME_TRAVELER,
+				regions = "heap",
+			})
 
 			local results = scanner:firstScan("exact", structDef)
 

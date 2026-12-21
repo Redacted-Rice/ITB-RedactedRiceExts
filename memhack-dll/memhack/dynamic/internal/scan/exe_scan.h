@@ -37,6 +37,16 @@ std::uintptr_t exe_rva_to_va(const ExeImageInfo& exe, std::uint32_t rva);
 
 const ExeImageSection* exe_text_section(const ExeImageInfo& exe);
 
+const ExeImageSection* exe_rdata_section(const ExeImageInfo& exe);
+
+// Clip [beginRva, beginRva + requestSpan) to a PE section. beginRva must lie inside the section.
+bool exe_clip_rva_span(const ExeImageInfo& exe, const char* sectionName, std::uint32_t beginRva,
+	std::uint32_t requestSpan, std::uint32_t* outBeginRva, std::uint32_t* outSpan);
+
+// Clip [beginRva, endRva) to a PE section (end exclusive). Returns false if range does not overlap.
+bool exe_clip_rva_range(const ExeImageInfo& exe, const char* sectionName, std::uint32_t beginRva,
+	std::uint32_t endRva, std::uint32_t* outBeginRva, std::uint32_t* outEndRva);
+
 std::vector<std::uint32_t> exe_find_cstr_rvas(const ExeImageInfo& exe, const char* literal);
 
 std::vector<std::uintptr_t> exe_find_cstr_addrs(const ExeImageInfo& exe, const char* literal);

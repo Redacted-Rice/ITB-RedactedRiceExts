@@ -4,6 +4,7 @@
 #include "../common/anchors/null_resource_anchor.h"
 #include "../common/string_ctor.h"
 #include "../../internal/scan/exe_scan.h"
+#include "../../../process.h"
 #include "../../internal/invoke/guarded_invoke.h"
 #include "../../internal/invoke/invoke_error.h"
 #include "../../../log.h"
@@ -22,8 +23,18 @@ constexpr size_t kInitScan = 0x600;
 // Looks for the map address being passed to the lookup function by the
 // higher wrapper fn that also references the null resource string
 uintptr_t discover_map_context(uintptr_t initAddr, uintptr_t resolverAddr, uintptr_t imageBase) {
-	for (size_t off = 0; off + 5 <= kInitScan; ++off) {
-		const uintptr_t at = initAddr + off;
+	ExeImageInfo exe{};
+	if (!get_exe_image_info(exe)) {
+		return 0;
+	}
+	std::uint32_t initRva = exe_va_to_rva(exe, initAddr);
+	std::uint32_t scanSpan = static_cast<std::uint32_t>(kInitScan);
+	if (!exe_clip_rva_span(exe, ".text", initRva, scanSpan, &initRva, &scanSpan)) {
+		return 0;
+	}
+	const uintptr_t scanStart = exe_rva_to_va(exe, initRva);
+	for (size_t off = 0; off + 5 <= scanSpan; ++off) {
+		const uintptr_t at = scanStart + off;
 		const uintptr_t target = call_target_at(at);
 		if (target == 0 || !same_code_addr(target, resolverAddr, imageBase)) {
 			continue;

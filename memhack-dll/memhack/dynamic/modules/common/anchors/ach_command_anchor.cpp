@@ -60,9 +60,14 @@ bool call_result_captured_in_reg(const ExeImageInfo& exe, std::uint32_t callRva)
 bool fill_anchor_from_branch(const ExeImageInfo& exe, std::uint32_t branchRva, Anchor& out) {
 	out = {};
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	const std::uint32_t limit = branchRva + kAchBranchSpan;
+	std::uint32_t scanBegin = branchRva;
+	std::uint32_t scanEnd = branchRva + kAchBranchSpan;
+	if (!exe_clip_rva_range(exe, ".text", branchRva, scanEnd, &scanBegin, &scanEnd)) {
+		return false;
+	}
+	const std::uint32_t limit = scanEnd;
 
-	for (std::uint32_t rva = branchRva; rva + 20 < limit; ++rva) {
+	for (std::uint32_t rva = scanBegin; rva + 20 < limit; ++rva) {
 		if (base[rva] != 0x6A || base[rva + 1] != 0x01) {
 			continue;
 		}

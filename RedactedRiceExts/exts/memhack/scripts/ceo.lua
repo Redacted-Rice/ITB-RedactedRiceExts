@@ -82,7 +82,7 @@ function ceo:_uiInstanceMagicMatches(ptrFieldAddr)
 	return memhack.dll.memory.readInt(magicAddr) == self.UI_INSTANCE_MAGIC_BITS
 end
 
--- Finds all references to the pointer in the heap
+-- Finds all INT-aligned references to the pointer in the process heap only.
 function ceo:_scanPointerRefs(resourcePtr)
 	if type(resourcePtr) ~= "number" or resourcePtr < 0x10000 then
 		return { results = {} }
@@ -90,7 +90,7 @@ function ceo:_scanPointerRefs(resourcePtr)
 	local scanner = memhack.dll.scanner.new("INT", {
 		maxResults = self.SCANNER_MAX_RESULTS,
 		alignment = 4,
-		heapOnly = true,
+		regions = "heap",
 	})
 	local summary = scanner:firstScan("exact", resourcePtr)
 	local totalCount = summary and summary.resultCount or 0

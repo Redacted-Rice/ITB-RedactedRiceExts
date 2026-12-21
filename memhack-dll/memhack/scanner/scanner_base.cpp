@@ -2,11 +2,81 @@
 #include "scanner_base.h"
 #include "scanner_basic_avx2.h"
 #include "../safememory.h"
+#include "../process.h"
 
 #include <algorithm>
 #include <windows.h>
 #include <sysinfoapi.h>
 #include <omp.h>
+
+namespace {
+
+void appendSafeRegionsInRange(uintptr_t rangeStart, uintptr_t rangeEnd, std::vector<MemoryRegion>& out) {
+	if (rangeStart >= rangeEnd) {
+		return;
+	}
+
+	uintptr_t addr = rangeStart;
+	while (addr < rangeEnd) {
+		MEMORY_BASIC_INFORMATION mbi{};
+		SIZE_T queried = VirtualQuery(reinterpret_cast<LPCVOID>(addr), &mbi, sizeof(mbi));
+		if (queried != sizeof(mbi)) {
+			break;
+		}
+
+		uintptr_t regionBase = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
+		uintptr_t regionEnd = regionBase + static_cast<uintptr_t>(mbi.RegionSize);
+		uintptr_t clipStart = (std::max)(rangeStart, regionBase);
+		uintptr_t clipEnd = (std::min)(rangeEnd, regionEnd);
+
+		if (clipStart < clipEnd
+		    && !ScannerHeap::isInScannerHeap(mbi.AllocationBase)
+		    && SafeMemory::is_mbi_safe(mbi, false)) {
+			out.emplace_back(clipStart, clipEnd - clipStart);
+		}
+
+		uintptr_t next = regionEnd;
+		if (next <= addr) {
+			break;
+		}
+		addr = next;
+	}
+}
+
+void mergeMemoryRegions(std::vector<MemoryRegion>& regions) {
+	if (regions.size() <= 1) {
+		return;
+	}
+
+	std::sort(regions.begin(), regions.end(), [](const MemoryRegion& a, const MemoryRegion& b) {
+		return a.base < b.base;
+	});
+
+	std::vector<MemoryRegion> merged;
+	merged.reserve(regions.size());
+	for (const MemoryRegion& region : regions) {
+		if (merged.empty()) {
+			merged.push_back(region);
+			continue;
+		}
+
+		MemoryRegion& last = merged.back();
+		uintptr_t lastEnd = last.base + last.size;
+		if (region.base > lastEnd) {
+			merged.push_back(region);
+			continue;
+		}
+
+		uintptr_t regionEnd = region.base + region.size;
+		if (regionEnd > lastEnd) {
+			last.size = regionEnd - last.base;
+		}
+	}
+
+	regions.swap(merged);
+}
+
+} // namespace
 
 
 void* Scanner::operator new(size_t size) {
@@ -198,6 +268,43 @@ std::vector<MemoryRegion> Scanner::enumerateHeapRegions() {
 	return regions;
 }
 
+void Scanner::setExeSections(const std::vector<std::string, ScannerAllocator<std::string>>& sectionNames) {
+	exeSections = sectionNames;
+}
+
+std::vector<MemoryRegion> Scanner::enumerateExeSectionRegions() const {
+	std::vector<MemoryRegion> regions;
+
+	if (exeSections.empty()) {
+		return regions;
+	}
+
+	ExeImageInfo info{};
+	if (!get_exe_image_info(info)) {
+		addError("Failed to read main executable image info for exeSections scan");
+		return regions;
+	}
+
+	size_t foundSectionCount = 0;
+	for (const std::string& sectionName : exeSections) {
+		const ExeImageSection* section = find_exe_section(info, sectionName.c_str());
+		if (!section) {
+			addError("Executable section not found: %s", sectionName.c_str());
+			continue;
+		}
+
+		++foundSectionCount;
+		appendSafeRegionsInRange(section->start, section->end, regions);
+	}
+
+	if (foundSectionCount == 0) {
+		return regions;
+	}
+
+	mergeMemoryRegions(regions);
+	return regions;
+}
+
 // Default first scan implementation - parallel region scanning
 void Scanner::firstScanImpl(ScanType scanType, const void* targetValue, size_t valueSize) {
 	// Call hook for scanner-specific scan type validation
@@ -205,10 +312,20 @@ void Scanner::firstScanImpl(ScanType scanType, const void* targetValue, size_t v
 		return;
 	}
 
-	std::vector<MemoryRegion> regions = heapOnly ? enumerateHeapRegions() : enumerateSafeRegions();
+	std::vector<MemoryRegion> regions;
+	const char* emptyRegionMessage = "No scannable memory regions found";
+	if (!exeSections.empty()) {
+		regions = enumerateExeSectionRegions();
+		emptyRegionMessage = "No scannable regions found in requested executable sections";
+	} else if (heapOnly) {
+		regions = enumerateHeapRegions();
+		emptyRegionMessage = "No scannable heap regions found";
+	} else {
+		regions = enumerateSafeRegions();
+	}
 
 	if (regions.empty()) {
-		addError(heapOnly ? "No scannable heap regions found" : "No scannable memory regions found");
+		addError("%s", emptyRegionMessage);
 		return;
 	}
 
