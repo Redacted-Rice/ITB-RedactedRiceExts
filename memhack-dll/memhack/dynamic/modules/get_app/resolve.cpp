@@ -205,16 +205,14 @@ void collect_abs_mem_load_slots(const ExeImageInfo& exe, const std::unordered_se
 // O(relocs) - only inspect HIGHLOW sites in .text whose imm equals the candidate
 std::size_t count_abs_mem_op_refs(const ExeImageInfo& exe, const std::unordered_set<std::uint32_t>& relocRvas,
 	std::uint32_t slotVa) {
-	const ExeImageSection* text = exe_text_section(exe);
-	if (!text || slotVa == 0) {
+	RvaRange text{};
+	if (!exe_pe_section_rva_range(exe, ExePeSection::Text, &text) || slotVa == 0) {
 		return 0;
 	}
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	const std::uint32_t textBegin = text->rva;
-	const std::uint32_t textEnd = text->rva + text->virtualSize;
 	std::size_t count = 0;
 	for (std::uint32_t immRva : relocRvas) {
-		if (immRva < textBegin || immRva + 4 > textEnd) {
+		if (!text.contains_rva_bytes(immRva, sizeof(std::uint32_t))) {
 			continue;
 		}
 		std::uint32_t imm = 0;

@@ -45,16 +45,14 @@ bool read_site_mode(const std::uintptr_t gateVa, const Sites& sites, bool& count
 }
 
 std::uint32_t find_gate_site_rva(const ExeImageInfo& exe) {
-	const ExeImageSection* text = exe_text_section(exe);
-	if (!text || text->virtualSize < kSiteSpan || exe.base == 0) {
+	RvaRange text{};
+	if (!exe_pe_section_rva_range(exe, ExePeSection::Text, &text) || text.span() < kSiteSpan || exe.base == 0) {
 		return 0;
 	}
 
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	const std::uint32_t textRva = text->rva;
-	const std::uint32_t textSize = text->virtualSize;
-	const std::uint8_t* scan = base + textRva;
-	const std::uint8_t* scanEnd = base + textRva + textSize - kSiteSpan;
+	const std::uint8_t* scan = base + text.begin;
+	const std::uint8_t* scanEnd = base + text.end - kSiteSpan;
 
 	for (; scan <= scanEnd; ++scan) {
 		if (!gate_prefix_matches(scan)) {

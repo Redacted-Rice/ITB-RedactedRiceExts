@@ -46,7 +46,7 @@ bool match_secret(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*st
 
 	std::uint32_t gateRva = 0;
 	std::uint32_t actRva = 0;
-	if (!text_span_find_seh_call_pair_after_u8_test(exe, body, kBranchHandlerSpan, kMaxBytesAfterGateCall, &gateRva,
+	if (!text_span_find_seh_call_pair_after_test_al(exe, body, kBranchHandlerSpan, kMaxBytesAfterGateCall, &gateRva,
 	        &actRva)) {
 		return false;
 	}

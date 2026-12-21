@@ -13,8 +13,6 @@ namespace {
 
 namespace x86 = dynamic::scan::x86;
 
-constexpr size_t kInitScan = 0x600;
-
 uintptr_t discover_string_assign_from_init(uintptr_t initAddr, uintptr_t resolverAddr, uintptr_t imageBase) {
 	ExeImageInfo exe{};
 	if (!get_exe_image_info(exe)) {
@@ -22,7 +20,7 @@ uintptr_t discover_string_assign_from_init(uintptr_t initAddr, uintptr_t resolve
 	}
 	RvaRange scan{};
 	if (!exe_clip_section_span(exe, ExePeSection::Text, exe_va_to_rva(exe, initAddr),
-	        static_cast<std::uint32_t>(kInitScan), &scan)) {
+	        kInitTextScanBytes, &scan)) {
 		return 0;
 	}
 	const uintptr_t scanStart = exe_rva_to_va(exe, scan.begin);

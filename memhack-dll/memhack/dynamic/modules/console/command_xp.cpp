@@ -3,7 +3,6 @@
 #include "matchers.h"
 #include "../../internal/discovery/single_handler.h"
 #include "console_branch_scan.h"
-#include "../../internal/scan/branch_scan.h"
 #include "lua_entry.h"
 #include "../../internal/invoke/guarded_invoke.h"
 namespace dynamic::console::command_xp {

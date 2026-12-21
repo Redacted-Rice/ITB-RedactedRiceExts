@@ -17,7 +17,7 @@ namespace dynamic::lookup_resource_ptr {
 
 namespace {
 
-constexpr size_t kInitScan = 0x600;
+namespace x86 = dynamic::scan::x86;
 
 // Tries to pull out the map storing all the resources from the code
 // Looks for the map address being passed to the lookup function by the
@@ -29,12 +29,12 @@ uintptr_t discover_map_context(uintptr_t initAddr, uintptr_t resolverAddr, uintp
 	}
 	RvaRange scan{};
 	if (!exe_clip_section_span(exe, ExePeSection::Text, exe_va_to_rva(exe, initAddr),
-	        static_cast<std::uint32_t>(kInitScan), &scan)) {
+	        dynamic::common::string_ctor::kInitTextScanBytes, &scan)) {
 		return 0;
 	}
 	const uintptr_t scanStart = exe_rva_to_va(exe, scan.begin);
 	const size_t scanSpan = scan.span();
-	for (size_t off = 0; off + 5 <= scanSpan; ++off) {
+	for (size_t off = 0; off + x86::kNearCallSize <= scanSpan; ++off) {
 		const uintptr_t at = scanStart + off;
 		const uintptr_t target = call_target_at(at);
 		if (target == 0 || !same_code_addr(target, resolverAddr, imageBase)) {
@@ -42,7 +42,7 @@ uintptr_t discover_map_context(uintptr_t initAddr, uintptr_t resolverAddr, uintp
 		}
 		// ECX for lookup: B9 imm32 immediately before call to resolver (GOG: B9 70 08 8D 00 E8 … -> map ctx).
 		uint8_t b9 = 0;
-		if (!read_u8(at - 5, b9) || b9 != 0xB9) {
+		if (!read_u8(at - x86::kMovEcxImm32InsnSize, b9) || b9 != x86::kOpMovEcxImm32) {
 			continue;
 		}
 		int32_t imm = 0;
