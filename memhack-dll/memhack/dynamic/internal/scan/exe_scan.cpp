@@ -181,7 +181,7 @@ const ExeImageSection* exe_rdata_section(const ExeImageInfo& exe) {
 	return exe_pe_section(exe, ExePeSection::RData);
 }
 
-bool exe_clip_rva_span(const ExeImageInfo& exe, const char* sectionName, std::uint32_t beginRva,
+static bool exe_clip_rva_span(const ExeImageInfo& exe, const char* sectionName, std::uint32_t beginRva,
 	std::uint32_t requestSpan, std::uint32_t* outBeginRva, std::uint32_t* outSpan) {
 	if (!outBeginRva || !outSpan || requestSpan == 0 || !sectionName) {
 		return false;
@@ -200,7 +200,7 @@ bool exe_clip_rva_span(const ExeImageInfo& exe, const char* sectionName, std::ui
 	return *outSpan > 0;
 }
 
-bool exe_clip_rva_range(const ExeImageInfo& exe, const char* sectionName, std::uint32_t beginRva,
+static bool exe_clip_rva_range(const ExeImageInfo& exe, const char* sectionName, std::uint32_t beginRva,
 	std::uint32_t endRva, std::uint32_t* outBeginRva, std::uint32_t* outEndRva) {
 	if (!outBeginRva || !outEndRva || endRva <= beginRva || !sectionName) {
 		return false;
@@ -224,6 +224,19 @@ bool exe_clip_rva_range(const ExeImageInfo& exe, const char* sectionName, std::u
 	*outBeginRva = clippedBegin;
 	*outEndRva = clippedEnd;
 	return true;
+}
+
+bool exe_pe_section_rva_range(const ExeImageInfo& exe, ExePeSection section, RvaRange* out) {
+	if (!out) {
+		return false;
+	}
+	const ExeImageSection* sec = exe_pe_section(exe, section);
+	if (!sec || sec->virtualSize == 0) {
+		return false;
+	}
+	out->begin = sec->rva;
+	out->end = sec->rva + sec->virtualSize;
+	return out->valid();
 }
 
 bool exe_clip_section_span(const ExeImageInfo& exe, ExePeSection section, std::uint32_t beginRva,
@@ -330,17 +343,16 @@ std::vector<std::uintptr_t> exe_find_cstr_addrs(const ExeImageInfo& exe, const c
 
 std::vector<std::uint32_t> exe_text_imm32_va_refs(const ExeImageInfo& exe, std::uint32_t targetVa) {
 	std::vector<std::uint32_t> refs;
-	const ExeImageSection* text = exe_text_section(exe);
-	if (!text) {
+	RvaRange text{};
+	if (!exe_pe_section_rva_range(exe, ExePeSection::Text, &text)) {
 		return refs;
 	}
 
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	const std::uint32_t textRva = text->rva;
-	const std::uint32_t textSize = text->virtualSize;
+	const std::uint32_t textSpan = text.span();
 
-	for (std::uint32_t i = 0; i + x86::kPushImm32Size <= textSize; ++i) {
-		const std::uint32_t rva = textRva + i;
+	for (std::uint32_t i = 0; i + x86::kPushImm32Size <= textSpan; ++i) {
+		const std::uint32_t rva = text.begin + i;
 		const std::uint8_t* p = base + rva;
 		if (p[0] == x86::kOpPushImm32) {
 			std::uint32_t imm = 0;
@@ -350,7 +362,7 @@ std::vector<std::uint32_t> exe_text_imm32_va_refs(const ExeImageInfo& exe, std::
 			}
 			continue;
 		}
-		if (i + x86::kAbsIndImm32InsnSize <= textSize && p[0] == 0xFF && p[1] == 0x35) {
+		if (i + x86::kAbsIndImm32InsnSize <= textSpan && p[0] == 0xFF && p[1] == 0x35) {
 			std::uint32_t imm = 0;
 			std::memcpy(&imm, p + 2, sizeof(imm));
 			if (imm == targetVa) {
@@ -370,30 +382,38 @@ std::uint32_t exe_decode_near_call_rva(const ExeImageInfo& exe, std::uint32_t ca
 }
 
 std::uint32_t exe_guess_function_start_rva(const ExeImageInfo& exe, std::uint32_t siteRva) {
-	const ExeImageSection* text = exe_text_section(exe);
-	if (!text || siteRva < text->rva) {
+	RvaRange text{};
+	if (!exe_pe_section_rva_range(exe, ExePeSection::Text, &text) || !text.contains_rva_bytes(siteRva, 1)) {
 		return 0;
 	}
-	const std::uint32_t minRva = (siteRva > text->rva + 0x1000) ? (siteRva - 0x1000) : text->rva;
+	const std::uint32_t wantBegin = (siteRva > x86::kFunctionGuessWalkbackBytes)
+		? (siteRva - x86::kFunctionGuessWalkbackBytes)
+		: text.begin;
+	RvaRange walk{};
+	if (!exe_clip_section_range(exe, ExePeSection::Text, wantBegin, siteRva + 1, &walk)) {
+		return 0;
+	}
+	const std::uint32_t minRva = walk.begin;
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
 	std::uint32_t rva = siteRva;
 	while (true) {
-		if (exe_rva_readable(exe, rva, 16)) {
+		if (exe_rva_readable(exe, rva, x86::kFunctionGuessPrologueReadableBytes)) {
 			if (exe_match_seh_routine(exe, rva)) {
 				return rva;
 			}
 			const std::uint8_t* p = base + rva;
-			if (p[0] == 0x55 && p[1] == 0x8B && p[2] == 0xEC) {
+			if (p[0] == x86::kOpPushEbp && p[1] == x86::kOpMov && p[2] == x86::kModrmMovEbpEsp) {
 				return rva;
 			}
-			if (p[0] == 0x56 && p[1] == 0x8B && (p[2] == 0xF1 || p[2] == 0xF6)) {
+			if (p[0] == x86::kOpPushEsi && p[1] == x86::kOpMov
+			    && (p[2] == x86::kModrmMovEsiEcx || p[2] == x86::kModrmMovEsiDh)) {
 				return rva;
 			}
-			if (p[0] == 0x6A && p[1] == 0xFF) {
+			if (p[0] == x86::kOpPushImm8 && p[1] == x86::kImm8MinusOne) {
 				bool skip = false;
-				if (rva >= 3) {
-					const std::uint8_t* pre = p - 3;
-					if (pre[0] == 0x55 && pre[1] == 0x8B && pre[2] == 0xEC) {
+				if (rva >= x86::kBytesBeforeEmbeddedPrologue) {
+					const std::uint8_t* pre = p - x86::kBytesBeforeEmbeddedPrologue;
+					if (pre[0] == x86::kOpPushEbp && pre[1] == x86::kOpMov && pre[2] == x86::kModrmMovEbpEsp) {
 						skip = true;
 					}
 				}
@@ -412,20 +432,16 @@ std::uint32_t exe_guess_function_start_rva(const ExeImageInfo& exe, std::uint32_
 
 bool exe_text_body_calls_va(const ExeImageInfo& exe, std::uint32_t funcStartRva, std::size_t maxScanBytes,
 	std::uintptr_t targetVa) {
-	const ExeImageSection* text = exe_text_section(exe);
-	if (!text || targetVa == 0) {
+	if (targetVa == 0 || maxScanBytes == 0) {
 		return false;
 	}
-	const std::uint32_t textEndRva = text->rva + text->virtualSize;
-	std::uint32_t endRva = funcStartRva + static_cast<std::uint32_t>(maxScanBytes);
-	if (endRva > textEndRva) {
-		endRva = textEndRva;
-	}
-	if (endRva <= funcStartRva) {
+	RvaRange scan{};
+	if (!exe_clip_section_span(exe, ExePeSection::Text, funcStartRva, static_cast<std::uint32_t>(maxScanBytes),
+	        &scan)) {
 		return false;
 	}
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	for (std::uint32_t rva = funcStartRva; rva + x86::kNearCallSize <= endRva; ++rva) {
+	for (std::uint32_t rva = scan.begin; rva + x86::kNearCallSize <= scan.end; ++rva) {
 		if (base[rva] != x86::kOpNearCall) {
 			continue;
 		}

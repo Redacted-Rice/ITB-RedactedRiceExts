@@ -1,6 +1,5 @@
 #include "stdafx.h"
 #include "ach_command_anchor.h"
-#include "../../console/console_branch_scan.h"
 #include "../../../internal/scan/branch_scan.h"
 #include "../../../internal/scan/exe_scan.h"
 #include "../../../internal/scan/xref_walk.h"
@@ -105,7 +104,7 @@ bool match_ach_command_ref(const dynamic::xref_walk::WalkContext& ctx, std::uint
 	auto* out = static_cast<Anchor*>(result);
 
 	std::uint32_t branch = 0;
-	if (!dynamic::console::find_branch_body(exe, refRva, &branch)) {
+	if (!dynamic::scan::find_push_imm32_branch_body(exe, refRva, &branch)) {
 		return false;
 	}
 	RvaRange branchWindow{};

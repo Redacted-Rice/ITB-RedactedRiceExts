@@ -23,16 +23,14 @@ constexpr std::size_t kSigAfter = sizeof(kAfter);
 constexpr std::size_t kSiteSpan = kSigBefore + 2 + kSigAfter;
 
 std::uint32_t find_branch_site_rva(const ExeImageInfo& exe) {
-	const ExeImageSection* text = exe_text_section(exe);
-	if (!text || text->virtualSize < kSiteSpan || exe.base == 0) {
+	RvaRange text{};
+	if (!exe_pe_section_rva_range(exe, ExePeSection::Text, &text) || text.span() < kSiteSpan || exe.base == 0) {
 		return 0;
 	}
 
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	const std::uint32_t textRva = text->rva;
-	const std::uint32_t textSize = text->virtualSize;
-	const std::uint8_t* scan = base + textRva + kSigBefore;
-	const std::uint8_t* scanEnd = base + textRva + textSize - (2 + kSigAfter);
+	const std::uint8_t* scan = base + text.begin + kSigBefore;
+	const std::uint8_t* scanEnd = base + text.end - (2 + kSigAfter);
 
 	for (; scan <= scanEnd; ++scan) {
 		if (scan[-2] != 0x84 || scan[-1] != 0xC0) {

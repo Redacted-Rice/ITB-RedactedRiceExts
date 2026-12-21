@@ -5,8 +5,6 @@
 
 namespace dynamic::scan {
 
-namespace x86 = dynamic::scan::x86;
-
 bool range_contains_disp32(const ExeImageInfo& exe, const RvaRange& range, std::uint32_t disp) {
 	if (!range.valid()) {
 		return false;
@@ -146,7 +144,7 @@ bool nth_seh_call_target_in_range(const ExeImageInfo& exe, const RvaRange& range
 	return false;
 }
 
-bool find_seh_call_pair_after_u8_test(const ExeImageInfo& exe, const RvaRange& range,
+bool find_seh_call_pair_after_test_al(const ExeImageInfo& exe, const RvaRange& range,
 	std::uint32_t maxBytesAfterFirstCall, std::uint32_t* outFirstTarget, std::uint32_t* outSecondTarget) {
 	if (!outFirstTarget || !outSecondTarget || !range.valid() || range.span() < x86::kMinRangeSpanNearCall) {
 		return false;
@@ -270,6 +268,69 @@ std::uint32_t next_near_call_site(const ExeImageInfo& exe, std::uint32_t beginRv
 		}
 	}
 	return 0;
+}
+
+bool find_push_imm32_branch_body(const ExeImageInfo& exe, std::uint32_t pushRefRva, std::uint32_t* bodyRva) {
+	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
+	if (!bodyRva || !exe_rva_readable(exe, pushRefRva, 1) || base[pushRefRva] != x86::kOpPushImm32) {
+		return false;
+	}
+	RvaRange window{};
+	if (!exe_clip_section_span(exe, ExePeSection::Text, pushRefRva, push_imm32_branch_body::kScanSpanAfterPushRef,
+	        &window)
+	    || window.span() < push_imm32_branch_body::kMinClippedWindowSpan) {
+		return false;
+	}
+	for (std::uint32_t rva = pushRefRva + x86::kPushImm32Size;
+	     rva + push_imm32_branch_body::kMinBytesAfterPushImm32 < window.end; ++rva) {
+		if (base[rva] != x86::kOpAdd || base[rva + 1] != push_imm32_branch_body::kAddModrmEsp
+		    || base[rva + 2] != push_imm32_branch_body::kStackFrameCleanupImm24) {
+			continue;
+		}
+		std::uint32_t scan = rva + push_imm32_branch_body::kAddEsp24InsnBytes;
+		const std::uint32_t scanEnd = rva + push_imm32_branch_body::kLocalPatternScanForward;
+		while (scan + x86::kTestAlEncodingBytes < scanEnd) {
+			if (base[scan] == x86::kOpAdd && base[scan + 1] == push_imm32_branch_body::kSubModrmEsp
+			    && base[scan + 2] == push_imm32_branch_body::kStackFrameCleanupImm24
+			    && scan + x86::kNearCallSize < window.end
+			    && base[scan + 3] == x86::kOpMov && base[scan + 4] == x86::kModrmMovEaxToCl) {
+				scan += x86::kNearCallSize;
+				continue;
+			}
+			if (base[scan] == x86::kOpTest && base[scan + 1] == x86::kTestModrmAlAl) {
+				const std::uint8_t op = base[scan + 2];
+				if (op == push_imm32_branch_body::kJccRel8Je || op == push_imm32_branch_body::kJccRel8Jne) {
+					*bodyRva = scan + push_imm32_branch_body::kBranchBodyRvaRel8;
+					return true;
+				}
+				if (op == x86::kOpNearJccRel32 && scan + push_imm32_branch_body::kBranchBodyRvaRel32 < window.end) {
+					const std::uint8_t op2 = base[scan + 3];
+					if (op2 == push_imm32_branch_body::kJccRel32Je
+					    || op2 == push_imm32_branch_body::kJccRel32Jne) {
+						*bodyRva = scan + push_imm32_branch_body::kBranchBodyRvaRel32;
+						return true;
+					}
+				}
+			}
+			if (base[scan] == x86::kOpTestGpr32 && base[scan + 1] == x86::kTestModrmAlAl) {
+				const std::uint8_t op = base[scan + 2];
+				if (op == push_imm32_branch_body::kJccRel8Je || op == push_imm32_branch_body::kJccRel8Jne) {
+					*bodyRva = scan + push_imm32_branch_body::kBranchBodyRvaRel8;
+					return true;
+				}
+				if (op == x86::kOpNearJccRel32 && scan + push_imm32_branch_body::kBranchBodyRvaRel32 < window.end) {
+					const std::uint8_t op2 = base[scan + 3];
+					if (op2 == push_imm32_branch_body::kJccRel32Je
+					    || op2 == push_imm32_branch_body::kJccRel32Jne) {
+						*bodyRva = scan + push_imm32_branch_body::kBranchBodyRvaRel32;
+						return true;
+					}
+				}
+			}
+			++scan;
+		}
+	}
+	return false;
 }
 
 } // namespace dynamic::scan

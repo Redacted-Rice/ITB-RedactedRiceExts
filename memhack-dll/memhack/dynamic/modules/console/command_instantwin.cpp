@@ -8,8 +8,6 @@
 #include "lua_entry.h"
 #include "../../internal/invoke/guarded_invoke.h"
 #include "../common/game_objects.h"
-#include "../../internal/scan/branch_scan.h"
-
 #include "../../../safememory.h"
 
 namespace dynamic::console::command_instantwin {

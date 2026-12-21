@@ -22,17 +22,24 @@ struct RvaRange {
 	static RvaRange from_span(std::uint32_t beginRva, std::uint32_t span) {
 		return { beginRva, beginRva + span };
 	}
+
+	bool contains_rva_bytes(std::uint32_t rva, std::uint32_t nbytes) const {
+		return valid() && rva >= begin && rva + nbytes <= end;
+	}
 };
 
 const char* exe_pe_section_name(ExePeSection section);
 
 const ExeImageSection* exe_pe_section(const ExeImageInfo& exe, ExePeSection section);
 
-// Clip [beginRva, beginRva + requestSpan) into a PE section. beginRva must lie inside the section
+// [section.rva, section.rva + virtualSize)
+bool exe_pe_section_rva_range(const ExeImageInfo& exe, ExePeSection section, RvaRange* out);
+
+// Clip [beginRva, beginRva + requestSpan) into a PE section. beginRva must lie inside the section.
 bool exe_clip_section_span(const ExeImageInfo& exe, ExePeSection section, std::uint32_t beginRva,
 	std::uint32_t requestSpan, RvaRange* out);
 
-// Clip [beginRva, endRva) to section overlap
+// Clip [beginRva, endRva) to section overlap.
 bool exe_clip_section_range(const ExeImageInfo& exe, ExePeSection section, std::uint32_t beginRva,
 	std::uint32_t endRva, RvaRange* out);
 
@@ -65,14 +72,6 @@ std::uintptr_t exe_rva_to_va(const ExeImageInfo& exe, std::uint32_t rva);
 const ExeImageSection* exe_text_section(const ExeImageInfo& exe);
 
 const ExeImageSection* exe_rdata_section(const ExeImageInfo& exe);
-
-// Clip [beginRva, beginRva + requestSpan) to a PE section. beginRva must lie inside the section.
-bool exe_clip_rva_span(const ExeImageInfo& exe, const char* sectionName, std::uint32_t beginRva,
-	std::uint32_t requestSpan, std::uint32_t* outBeginRva, std::uint32_t* outSpan);
-
-// Clip [beginRva, endRva) to a PE section (end exclusive). Returns false if range does not overlap.
-bool exe_clip_rva_range(const ExeImageInfo& exe, const char* sectionName, std::uint32_t beginRva,
-	std::uint32_t endRva, std::uint32_t* outBeginRva, std::uint32_t* outEndRva);
 
 std::vector<std::uint32_t> exe_find_cstr_rvas(const ExeImageInfo& exe, const char* literal);
 

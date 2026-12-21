@@ -6,7 +6,6 @@
 #include "lua_entry.h"
 #include "../../internal/invoke/guarded_invoke.h"
 #include "../get_profile/resolve.h"
-#include "../../internal/scan/branch_scan.h"
 #include "../../internal/scan/exe_scan.h"
 #include "../../../log.h"
 
@@ -22,8 +21,6 @@ constexpr std::uint32_t kBranchActionScanSpan = 0x100u;
 constexpr std::uint32_t kNearCallSiteMinRemainingBytes = 12u;
 constexpr std::uint32_t kPostCallPatternScanEnd = 24u;
 constexpr std::uint32_t kAddEspImm8InsnBytes = 3u;
-constexpr std::uint8_t kMovEaxToEcx = 0xC8;
-
 bool match_profile_action(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*strRva*/, std::uint32_t refRva,
 	void* result) {
 	const ExeImageInfo& exe = *ctx.exe;
@@ -63,7 +60,8 @@ bool match_profile_action(const dynamic::xref_walk::WalkContext& ctx, std::uint3
 		if (scan + kAddEspImm8InsnBytes < scanEnd && base[scan] == x86::kOpAdd && base[scan + 1] == 0xC4) {
 			scan += kAddEspImm8InsnBytes;
 		}
-		if (scan + x86::kTestAlEncodingBytes >= scanEnd || base[scan] != x86::kOpMov || base[scan + 1] != kMovEaxToEcx) {
+		if (scan + x86::kTestAlEncodingBytes >= scanEnd || base[scan] != x86::kOpMov
+		    || base[scan + 1] != x86::kMovEaxToEcx) {
 			continue;
 		}
 		const std::uint32_t actionCall = dynamic::scan::next_near_call_site(exe, scan + 2, scanEnd);

@@ -9,6 +9,9 @@ struct lua_State;
 
 namespace dynamic::common::string_ctor {
 
+// Backward scan in .text from init / wrapper entry for ctor and resolver calls
+constexpr std::uint32_t kInitTextScanBytes = 0x600u;
+
 class StringCtor : public dynamic::Binding {
 public:
 	static StringCtor& instance();
