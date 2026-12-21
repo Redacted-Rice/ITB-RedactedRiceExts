@@ -5,20 +5,22 @@
 
 namespace dynamic::scan {
 
+namespace x86 = dynamic::scan::x86;
+
 bool range_contains_disp32(const ExeImageInfo& exe, const RvaRange& range, std::uint32_t disp) {
 	if (!range.valid()) {
 		return false;
 	}
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	const std::uint8_t le[4] = {
+	const std::uint8_t le[x86::kImm32Size] = {
 		static_cast<std::uint8_t>(disp),
 		static_cast<std::uint8_t>(disp >> 8),
 		static_cast<std::uint8_t>(disp >> 16),
 		static_cast<std::uint8_t>(disp >> 24),
 	};
 	const std::uint32_t span = range.span();
-	for (std::uint32_t i = 0; i + 4 <= span; ++i) {
-		if (std::memcmp(base + range.begin + i, le, 4) == 0) {
+	for (std::uint32_t i = 0; i + x86::kImm32Size <= span; ++i) {
+		if (std::memcmp(base + range.begin + i, le, x86::kImm32Size) == 0) {
 			return true;
 		}
 	}
@@ -26,19 +28,19 @@ bool range_contains_disp32(const ExeImageInfo& exe, const RvaRange& range, std::
 }
 
 std::uint32_t range_find_u32_le_rva(const ExeImageInfo& exe, const RvaRange& range, std::uint32_t value) {
-	if (!range.valid() || range.span() < 4) {
+	if (!range.valid() || range.span() < x86::kMinRangeSpanImm32) {
 		return 0;
 	}
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	const std::uint8_t le[4] = {
+	const std::uint8_t le[x86::kImm32Size] = {
 		static_cast<std::uint8_t>(value),
 		static_cast<std::uint8_t>(value >> 8),
 		static_cast<std::uint8_t>(value >> 16),
 		static_cast<std::uint8_t>(value >> 24),
 	};
 	const std::uint32_t span = range.span();
-	for (std::uint32_t i = 0; i + 4 <= span; ++i) {
-		if (std::memcmp(base + range.begin + i, le, 4) == 0) {
+	for (std::uint32_t i = 0; i + x86::kImm32Size <= span; ++i) {
+		if (std::memcmp(base + range.begin + i, le, x86::kImm32Size) == 0) {
 			return range.begin + i;
 		}
 	}
@@ -50,15 +52,15 @@ bool range_contains_lea_disp8(const ExeImageInfo& exe, const RvaRange& range, st
 		return false;
 	}
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	for (std::uint32_t rva = range.begin; rva + 3 < range.end; ++rva) {
-		if (base[rva] != 0x8D) {
+	for (std::uint32_t rva = range.begin; rva + x86::kLeaModrmMinBytes < range.end; ++rva) {
+		if (base[rva] != x86::kOpLea) {
 			continue;
 		}
 		if (base[rva + 2] == disp) {
 			return true;
 		}
-		if (rva + 6 <= range.end && base[rva + 2] == disp && base[rva + 3] == 0x00 && base[rva + 4] == 0x00 &&
-		    base[rva + 5] == 0x00) {
+		if (rva + x86::kLeaDisp32EncodingBytes <= range.end && base[rva + 2] == disp && base[rva + 3] == 0x00 &&
+		    base[rva + 4] == 0x00 && base[rva + 5] == 0x00) {
 			return true;
 		}
 	}
@@ -67,18 +69,19 @@ bool range_contains_lea_disp8(const ExeImageInfo& exe, const RvaRange& range, st
 
 bool near_call_result_captured_in_eax(const ExeImageInfo& exe, std::uint32_t callRva) {
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	const std::uint32_t after = callRva + 5;
-	if (!exe_rva_readable(exe, after, 8)) {
+	const std::uint32_t after = callRva + x86::kBytesAfterNearCallSite;
+	if (!exe_rva_readable(exe, after, x86::kReadableBytesAfterNearCall)) {
 		return false;
 	}
-	if (base[after] == 0x8B && (base[after + 1] == 0xF0 || base[after + 1] == 0xF8 || base[after + 1] == 0xD8
-	                            || base[after + 1] == 0xC8)) {
+	if (base[after] == x86::kOpMov && (base[after + 1] == x86::kMovEaxToEsi || base[after + 1] == x86::kMovEaxToEdi
+	                                   || base[after + 1] == x86::kMovEaxToEbx
+	                                   || base[after + 1] == x86::kMovEaxToEcx)) {
 		return true;
 	}
-	if (base[after] == 0x83 && base[after + 1] == 0xC4 && exe_rva_readable(exe, after + 3, 2)
-	    && base[after + 3] == 0x8B
-	    && (base[after + 4] == 0xF0 || base[after + 4] == 0xF8 || base[after + 4] == 0xD8
-	        || base[after + 4] == 0xC8)) {
+	if (base[after] == x86::kOpAdd && base[after + 1] == 0xC4 && exe_rva_readable(exe, after + 3, 2)
+	    && base[after + 3] == x86::kOpMov
+	    && (base[after + 4] == x86::kMovEaxToEsi || base[after + 4] == x86::kMovEaxToEdi
+	        || base[after + 4] == x86::kMovEaxToEbx || base[after + 4] == x86::kMovEaxToEcx)) {
 		return true;
 	}
 	return false;
@@ -97,8 +100,8 @@ void collect_near_call_sites(const ExeImageInfo& exe, const RvaRange& range, std
 	}
 	sites->clear();
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	for (std::uint32_t rva = range.begin; rva + 5 <= range.end; ++rva) {
-		if (base[rva] != 0xE8) {
+	for (std::uint32_t rva = range.begin; rva + x86::kNearCallSize <= range.end; ++rva) {
+		if (base[rva] != x86::kOpNearCall) {
 			continue;
 		}
 		const std::uint32_t tgt = exe_decode_near_call_rva(exe, rva);
@@ -113,8 +116,9 @@ bool range_contains_u8_result_test(const ExeImageInfo& exe, const RvaRange& rang
 		return false;
 	}
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	for (std::uint32_t rva = range.begin; rva + 2 <= range.end; ++rva) {
-		if (base[rva] == 0x84 && (base[rva + 1] == 0xC0 || base[rva + 1] == 0xC3 || base[rva + 1] == 0xDB)) {
+	for (std::uint32_t rva = range.begin; rva + x86::kTestAlEncodingBytes <= range.end; ++rva) {
+		if (base[rva] == x86::kOpTest && (base[rva + 1] == x86::kTestModrmAlAl || base[rva + 1] == x86::kTestModrmAlBl
+		                                  || base[rva + 1] == x86::kTestModrmAlDb)) {
 			return true;
 		}
 	}
@@ -123,7 +127,7 @@ bool range_contains_u8_result_test(const ExeImageInfo& exe, const RvaRange& rang
 
 bool nth_seh_call_target_in_range(const ExeImageInfo& exe, const RvaRange& range, std::size_t index,
 	std::uint32_t* outTargetRva) {
-	if (!outTargetRva || !range.valid() || range.span() < 5) {
+	if (!outTargetRva || !range.valid() || range.span() < x86::kMinRangeSpanNearCall) {
 		return false;
 	}
 	std::vector<NearCallSite> sites;
@@ -144,7 +148,7 @@ bool nth_seh_call_target_in_range(const ExeImageInfo& exe, const RvaRange& range
 
 bool find_seh_call_pair_after_u8_test(const ExeImageInfo& exe, const RvaRange& range,
 	std::uint32_t maxBytesAfterFirstCall, std::uint32_t* outFirstTarget, std::uint32_t* outSecondTarget) {
-	if (!outFirstTarget || !outSecondTarget || !range.valid() || range.span() < 5) {
+	if (!outFirstTarget || !outSecondTarget || !range.valid() || range.span() < x86::kMinRangeSpanNearCall) {
 		return false;
 	}
 	std::vector<NearCallSite> sites;
@@ -164,7 +168,7 @@ bool find_seh_call_pair_after_u8_test(const ExeImageInfo& exe, const RvaRange& r
 			if (!exe_match_seh_routine(exe, second.targetRva) || second.targetRva == first.targetRva) {
 				continue;
 			}
-			const RvaRange between = { first.siteRva + 5u, second.siteRva };
+			const RvaRange between = { first.siteRva + x86::kBytesAfterNearCallSite, second.siteRva };
 			if (!range_contains_u8_result_test(exe, between)) {
 				continue;
 			}
@@ -178,16 +182,16 @@ bool find_seh_call_pair_after_u8_test(const ExeImageInfo& exe, const RvaRange& r
 
 bool find_near_call_target_after_push_imm8(const ExeImageInfo& exe, const RvaRange& range, std::uint8_t imm8,
 	std::uint32_t* outTargetRva) {
-	if (!outTargetRva || !range.valid() || range.span() < 7) {
+	if (!outTargetRva || !range.valid() || range.span() < x86::kMinRangeSpanPushImm8ThenNearCall) {
 		return false;
 	}
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	for (std::uint32_t rva = range.begin; rva + 7 <= range.end; ++rva) {
-		if (base[rva] != 0x6A || base[rva + 1] != imm8) {
+	for (std::uint32_t rva = range.begin; rva + x86::kMinRangeSpanPushImm8ThenNearCall <= range.end; ++rva) {
+		if (base[rva] != x86::kOpPushImm8 || base[rva + 1] != imm8) {
 			continue;
 		}
-		for (std::uint32_t scan = rva + 2; scan + 5 <= range.end; ++scan) {
-			if (base[scan] != 0xE8) {
+		for (std::uint32_t scan = rva + x86::kPushImm8Size; scan + x86::kNearCallSize <= range.end; ++scan) {
+			if (base[scan] != x86::kOpNearCall) {
 				continue;
 			}
 			const std::uint32_t tgt = exe_decode_near_call_rva(exe, scan);
@@ -203,12 +207,12 @@ bool find_near_call_target_after_push_imm8(const ExeImageInfo& exe, const RvaRan
 
 bool find_near_call_target_after_push_reg(const ExeImageInfo& exe, const RvaRange& range, std::uint8_t pushOpcode,
 	bool sehTargetOnly, std::uint32_t* outTargetRva) {
-	if (!outTargetRva || !range.valid() || range.span() < 6) {
+	if (!outTargetRva || !range.valid() || range.span() < x86::kMinRangeSpanPushRegThenNearCall) {
 		return false;
 	}
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	for (std::uint32_t rva = range.begin + 1; rva + 5 <= range.end; ++rva) {
-		if (base[rva - 1] != pushOpcode || base[rva] != 0xE8) {
+	for (std::uint32_t rva = range.begin + 1; rva + x86::kNearCallSize <= range.end; ++rva) {
+		if (base[rva - 1] != pushOpcode || base[rva] != x86::kOpNearCall) {
 			continue;
 		}
 		const std::uint32_t tgt = exe_decode_near_call_rva(exe, rva);
@@ -226,7 +230,7 @@ bool find_near_call_target_after_push_reg(const ExeImageInfo& exe, const RvaRang
 
 bool collect_seh_callees_in_range(const ExeImageInfo& exe, const RvaRange& range,
 	std::vector<std::uint32_t>* targets) {
-	if (!targets || !range.valid() || range.span() < 5) {
+	if (!targets || !range.valid() || range.span() < x86::kMinRangeSpanNearCall) {
 		return false;
 	}
 	targets->clear();
@@ -242,7 +246,7 @@ bool collect_seh_callees_in_range(const ExeImageInfo& exe, const RvaRange& range
 
 bool collect_near_callees_in_range(const ExeImageInfo& exe, const RvaRange& range,
 	std::vector<std::uint32_t>* targets) {
-	if (!targets || !range.valid() || range.span() < 5) {
+	if (!targets || !range.valid() || range.span() < x86::kMinRangeSpanNearCall) {
 		return false;
 	}
 	targets->clear();
@@ -260,8 +264,8 @@ std::uint32_t next_near_call_site(const ExeImageInfo& exe, std::uint32_t beginRv
 	}
 	const RvaRange range = { beginRva, endRva };
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
-	for (std::uint32_t rva = range.begin; rva + 5 <= range.end; ++rva) {
-		if (base[rva] == 0xE8) {
+	for (std::uint32_t rva = range.begin; rva + x86::kNearCallSize <= range.end; ++rva) {
+		if (base[rva] == x86::kOpNearCall) {
 			return rva;
 		}
 	}

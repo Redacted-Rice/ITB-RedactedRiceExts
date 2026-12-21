@@ -7,6 +7,7 @@
 #include "lua_entry.h"
 #include "../../internal/invoke/guarded_invoke.h"
 #include "../common/game_objects.h"
+#include "../../internal/scan/branch_scan.h"
 #include "../../internal/scan/exe_scan.h"
 #include "../../../safememory.h"
 
@@ -16,8 +17,12 @@ namespace dynamic::console::command_win {
 
 namespace {
 
+namespace x86 = dynamic::scan::x86;
+
 constexpr std::uint32_t kBranchWindow = 0x40;
 constexpr std::uint32_t kTailWindow = 0x60;
+constexpr std::uint32_t kKindDispSearchSpan = 0x20u;
+constexpr std::uint8_t kJneRel32SecondOpcode = 0x85;
 
 bool find_jne_tail(const ExeImageInfo& exe, std::uint32_t pushRefRva, std::uint32_t* outTail) {
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
@@ -25,18 +30,19 @@ bool find_jne_tail(const ExeImageInfo& exe, std::uint32_t pushRefRva, std::uint3
 	if (!clip_text_span(exe, pushRefRva, kBranchWindow, &window)) {
 		return false;
 	}
-	for (std::uint32_t rva = window.begin; rva + 8 <= window.end; ++rva) {
-		if (base[rva] != 0x84 || base[rva + 1] != 0xC0) {
+	for (std::uint32_t rva = window.begin; rva + x86::kJneRel32AfterTestAlAlInsnSize <= window.end; ++rva) {
+		if (base[rva] != x86::kOpTest || base[rva + 1] != x86::kTestModrmAlAl) {
 			continue;
 		}
-		if (base[rva + 2] != 0x0F || base[rva + 3] != 0x85) {
+		if (base[rva + 2] != x86::kOpNearJccRel32 || base[rva + 3] != kJneRel32SecondOpcode) {
 			return false;
 		}
 		std::int32_t rel = 0;
 		if (!read_s32(reinterpret_cast<std::uintptr_t>(base + rva + 4), rel)) {
 			return false;
 		}
-		const std::int64_t target = static_cast<std::int64_t>(rva) + 8 + rel;
+		const std::int64_t target =
+			static_cast<std::int64_t>(rva) + static_cast<std::int64_t>(x86::kJneRel32AfterTestAlAlInsnSize) + rel;
 		if (target <= 0 || target >= static_cast<std::int64_t>(exe.size)) {
 			return false;
 		}
@@ -55,7 +61,7 @@ bool match_win(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*strRv
 	if (!find_jne_tail(exe, refRva, &tail)) {
 		return false;
 	}
-	if (!text_span_contains_disp32(exe, tail, 0x20u, kBattleWinKindDisp)) {
+	if (!text_span_contains_disp32(exe, tail, kKindDispSearchSpan, kBattleWinKindDisp)) {
 		return false;
 	}
 	RvaRange tailWindow{};

@@ -5,6 +5,12 @@
 
 namespace dynamic::console {
 
+namespace {
+
+constexpr std::uint32_t kLooseHandlerNearCallSpan = 0x220u;
+
+} // namespace
+
 bool match_map_handler_loose(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*strRva*/, std::uint32_t refRva,
 	void* result) {
 	auto* out = static_cast<HandlerMatch*>(result);
@@ -21,7 +27,7 @@ bool search_map_handler_loose(const ExeImageInfo& exe, std::uint32_t pushRefRva,
 		return false;
 	}
 	// First SEH is the token compare helper. Second is the map action.
-	if (!text_span_nth_seh_call_target(exe, pushRefRva, 0x220u, 1u, handlerRva)) {
+	if (!text_span_nth_seh_call_target(exe, pushRefRva, kLooseHandlerNearCallSpan, 1u, handlerRva)) {
 		return false;
 	}
 	return true;

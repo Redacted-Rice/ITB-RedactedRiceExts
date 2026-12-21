@@ -13,6 +13,9 @@ namespace dynamic::console::command_final {
 
 namespace {
 
+constexpr std::uint32_t kRefFinalFlagSpan = 0x220u;
+constexpr std::uint32_t kHandlerFinalFlagSpan = 0x200u;
+
 bool match_final(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*strRva*/, std::uint32_t refRva,
 	void* result) {
 	const ExeImageInfo& exe = *ctx.exe;
@@ -21,8 +24,8 @@ bool match_final(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*str
 	if (!dynamic::console::search_map_handler_loose(exe, refRva, &handlerRva)) {
 		return false;
 	}
-	if (!text_span_contains_disp32(exe, refRva, 0x220u, kExploreMapFinalFlagDisp)
-	    && !text_span_contains_disp32(exe, handlerRva, 0x200u, kExploreMapFinalFlagDisp)) {
+	if (!text_span_contains_disp32(exe, refRva, kRefFinalFlagSpan, kExploreMapFinalFlagDisp)
+	    && !text_span_contains_disp32(exe, handlerRva, kHandlerFinalFlagSpan, kExploreMapFinalFlagDisp)) {
 		return false;
 	}
 	out->handlerRva = handlerRva;

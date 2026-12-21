@@ -15,6 +15,15 @@ namespace {
 
 constexpr const char* kAchNeedle = "ach";
 constexpr std::uint32_t kAchBranchSpan = 0x200u;
+constexpr std::uint8_t kAchLeaDisp = 0x70u;
+constexpr std::uint8_t kPushOneImm8 = 0x01u;
+constexpr std::uint32_t kPushOneSiteMinRemaining = 20u;
+constexpr std::uint32_t kLeaMarkerWindowBytes = 16u;
+constexpr std::uint32_t kFirstNearCallSearchEnd = 24u;
+constexpr std::uint32_t kSecondNearCallSearchEnd = 40u;
+constexpr std::uint32_t kProfileGetterBackwardSpan = 0xA0u;
+
+namespace x86 = dynamic::scan::x86;
 
 Anchor g_anchor{};
 DiscoveryError g_lastErr{};
@@ -28,15 +37,16 @@ bool fill_anchor_from_branch(const ExeImageInfo& exe, const RvaRange& branchWind
 	const auto* base = reinterpret_cast<const std::uint8_t*>(exe.base);
 	const std::uint32_t branchRva = branchWindow.begin;
 
-	for (std::uint32_t rva = branchWindow.begin; rva + 20 < branchWindow.end; ++rva) {
-		if (base[rva] != 0x6A || base[rva + 1] != 0x01) {
+	for (std::uint32_t rva = branchWindow.begin; rva + kPushOneSiteMinRemaining < branchWindow.end; ++rva) {
+		if (base[rva] != x86::kOpPushImm8 || base[rva + 1] != kPushOneImm8) {
 			continue;
 		}
-		const RvaRange leaWindow = { rva + 2, rva + 18 };
-		if (!dynamic::scan::range_contains_lea_disp8(exe, leaWindow, 0x70)) {
+		const RvaRange leaWindow = { rva + x86::kPushImm8Size, rva + x86::kPushImm8Size + kLeaMarkerWindowBytes };
+		if (!dynamic::scan::range_contains_lea_disp8(exe, leaWindow, kAchLeaDisp)) {
 			continue;
 		}
-		const std::uint32_t call1 = dynamic::scan::next_near_call_site(exe, rva + 2, rva + 24);
+		const std::uint32_t call1 =
+			dynamic::scan::next_near_call_site(exe, rva + x86::kPushImm8Size, rva + kFirstNearCallSearchEnd);
 		if (!call1) {
 			continue;
 		}
@@ -44,7 +54,8 @@ bool fill_anchor_from_branch(const ExeImageInfo& exe, const RvaRange& branchWind
 		if (!exe_match_seh_routine(exe, addRva)) {
 			continue;
 		}
-		const std::uint32_t call2 = dynamic::scan::next_near_call_site(exe, call1 + 5, call1 + 40);
+		const std::uint32_t call2 = dynamic::scan::next_near_call_site(exe, call1 + x86::kBytesAfterNearCallSite,
+			call1 + kSecondNearCallSearchEnd);
 		if (!call2) {
 			continue;
 		}
@@ -54,11 +65,12 @@ bool fill_anchor_from_branch(const ExeImageInfo& exe, const RvaRange& branchWind
 		}
 
 		const std::uint32_t pushOneSiteRva = rva;
-		const std::uint32_t scanMin =
-			(pushOneSiteRva > branchRva + 0xA0) ? (pushOneSiteRva - 0xA0) : branchRva;
+		const std::uint32_t scanMin = (pushOneSiteRva > branchRva + kProfileGetterBackwardSpan)
+			? (pushOneSiteRva - kProfileGetterBackwardSpan)
+			: branchRva;
 		std::uint32_t profileRva = 0;
 		for (std::uint32_t at = pushOneSiteRva; at > scanMin; --at) {
-			if (base[at] != 0xE8) {
+			if (base[at] != x86::kOpNearCall) {
 				if (at == scanMin) {
 					break;
 				}
@@ -100,7 +112,7 @@ bool match_ach_command_ref(const dynamic::xref_walk::WalkContext& ctx, std::uint
 	if (!exe_clip_section_span(exe, ExePeSection::Text, branch, kAchBranchSpan, &branchWindow)) {
 		return false;
 	}
-	if (!dynamic::scan::range_contains_lea_disp8(exe, branchWindow, 0x70)) {
+	if (!dynamic::scan::range_contains_lea_disp8(exe, branchWindow, kAchLeaDisp)) {
 		return false;
 	}
 	return fill_anchor_from_branch(exe, branchWindow, *out);

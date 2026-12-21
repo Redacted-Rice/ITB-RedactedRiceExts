@@ -16,32 +16,38 @@ namespace dynamic::console::command_instantwin {
 
 namespace {
 
+namespace x86 = dynamic::scan::x86;
+
+constexpr std::uint32_t kBodyScanSpan = 0x60u;
+constexpr std::uint32_t kNearCallSearchAfterStoreSpan = 0x20u;
+
 bool match_instantwin(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*strRva*/, std::uint32_t refRva,
 	void* result) {
 	const ExeImageInfo& exe = *ctx.exe;
 	auto* out = static_cast<dynamic::console::HandlerMatch*>(result);
 
-	constexpr std::uint32_t kWindow = 0x60;
 	std::uint32_t body = 0;
 	if (!find_branch_body(exe, refRva, &body)) {
 		return false;
 	}
 	RvaRange bodyWindow{};
-	if (!clip_text_span(exe, body, kWindow, &bodyWindow)) {
+	if (!clip_text_span(exe, body, kBodyScanSpan, &bodyWindow)) {
 		return false;
 	}
 	if (!dynamic::scan::range_contains_disp32(exe, bodyWindow, kBattleWinFlagDisp)) {
 		return false;
 	}
 	const std::uint32_t flagRva = dynamic::scan::range_find_u32_le_rva(exe, bodyWindow, kBattleWinFlagDisp);
-	const std::uint32_t store = flagRva != 0 ? (flagRva + 4u) : 0u;
+	const std::uint32_t store = flagRva != 0 ? (flagRva + x86::kImm32Size) : 0u;
 	if (store == 0) {
 		return false;
 	}
-	if (store + 5 > bodyWindow.end) {
+	if (store + x86::kMinRangeSpanNearCall > bodyWindow.end) {
 		return false;
 	}
-	const std::uint32_t searchEnd = (store + 0x20u < bodyWindow.end) ? (store + 0x20u) : bodyWindow.end;
+	const std::uint32_t searchEnd = (store + kNearCallSearchAfterStoreSpan < bodyWindow.end)
+		? (store + kNearCallSearchAfterStoreSpan)
+		: bodyWindow.end;
 	const std::uint32_t callSite = dynamic::scan::next_near_call_site(exe, store, searchEnd);
 	if (callSite == 0) {
 		return false;

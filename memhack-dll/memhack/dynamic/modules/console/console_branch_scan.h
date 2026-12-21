@@ -8,6 +8,27 @@
 
 namespace dynamic::console {
 
+namespace branch_body {
+
+constexpr std::uint32_t kScanSpanAfterPushRef = 0x55u;
+constexpr std::uint32_t kMinClippedWindowSpan = 12u;
+constexpr std::uint32_t kMinBytesAfterPushImm32 = 12u;
+constexpr std::uint32_t kAddEsp24InsnBytes = 3u;
+constexpr std::uint32_t kLocalPatternScanForward = 18u;
+
+constexpr std::uint8_t kAddModrmEsp = 0xC4;
+constexpr std::uint8_t kSubModrmEsp = 0xEC;
+constexpr std::uint8_t kStackFrameCleanupImm24 = 0x18;
+
+constexpr std::uint32_t kBranchBodyRvaRel8 = 4u;
+constexpr std::uint32_t kBranchBodyRvaRel32 = 8u;
+constexpr std::uint8_t kJccRel8Je = 0x74;
+constexpr std::uint8_t kJccRel8Jne = 0x75;
+constexpr std::uint8_t kJccRel32Je = 0x84;
+constexpr std::uint8_t kJccRel32Jne = 0x85;
+
+} // namespace branch_body
+
 bool clip_text_span(const ExeImageInfo& exe, std::uint32_t beginRva, std::uint32_t span, RvaRange* out);
 
 // Dev console string ref (push imm32) through add esp,18 / test / jcc to handler body

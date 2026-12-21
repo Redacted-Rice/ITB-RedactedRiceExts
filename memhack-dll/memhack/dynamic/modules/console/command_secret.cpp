@@ -14,6 +14,7 @@ namespace dynamic::console::command_secret {
 
 namespace {
 
+constexpr std::uint32_t kDispatchFnBodyScanSpan = 0xA00u;
 constexpr std::uint32_t kBranchHandlerSpan = 0x50u;
 constexpr std::uint32_t kMaxBytesAfterGateCall = 0x20u;
 constexpr std::uint32_t kGateBodyScan = 0x120u;
@@ -34,7 +35,7 @@ bool match_secret(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*st
 	if (dispatchFn == 0) {
 		return false;
 	}
-	if (!text_span_contains_disp32(exe, dispatchFn, 0xA00u, kBattleWinFlagDisp)) {
+	if (!text_span_contains_disp32(exe, dispatchFn, kDispatchFnBodyScanSpan, kBattleWinFlagDisp)) {
 		return false;
 	}
 

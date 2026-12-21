@@ -11,6 +11,8 @@ namespace dynamic::common::string_ctor {
 
 namespace {
 
+namespace x86 = dynamic::scan::x86;
+
 constexpr size_t kInitScan = 0x600;
 
 uintptr_t discover_string_assign_from_init(uintptr_t initAddr, uintptr_t resolverAddr, uintptr_t imageBase) {
@@ -26,7 +28,7 @@ uintptr_t discover_string_assign_from_init(uintptr_t initAddr, uintptr_t resolve
 	const uintptr_t scanStart = exe_rva_to_va(exe, scan.begin);
 	const size_t scanSpan = scan.span();
 	size_t resolverOff = static_cast<size_t>(-1);
-	for (size_t off = 0; off + 5 <= scanSpan; ++off) {
+	for (size_t off = 0; off + x86::kNearCallSize <= scanSpan; ++off) {
 		if (is_near_call_to(scanStart + off, resolverAddr, imageBase)) {
 			resolverOff = off;
 			break;
@@ -42,7 +44,7 @@ uintptr_t discover_string_assign_from_init(uintptr_t initAddr, uintptr_t resolve
 			break;
 		}
 		uint8_t op = 0;
-		if (!read_u8(at, op) || op != 0xE8) {
+		if (!read_u8(at, op) || op != x86::kOpNearCall) {
 			continue;
 		}
 		const uintptr_t target = call_target_at(at);

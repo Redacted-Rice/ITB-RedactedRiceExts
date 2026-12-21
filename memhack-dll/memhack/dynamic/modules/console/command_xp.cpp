@@ -3,11 +3,16 @@
 #include "matchers.h"
 #include "../../internal/discovery/single_handler.h"
 #include "console_branch_scan.h"
+#include "../../internal/scan/branch_scan.h"
 #include "lua_entry.h"
 #include "../../internal/invoke/guarded_invoke.h"
 namespace dynamic::console::command_xp {
 
 namespace {
+
+namespace x86 = dynamic::scan::x86;
+
+constexpr std::uint32_t kXpBranchScanSpan = 0x180u;
 
 bool match_xp(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*strRva*/, std::uint32_t refRva,
 	void* result) {
@@ -21,7 +26,7 @@ bool match_xp(const dynamic::xref_walk::WalkContext& ctx, std::uint32_t /*strRva
 
 	// Gameplay path: atoi result in eax, then `push eax; call give_xp` (callee pops 4).
 	std::uint32_t tgt = 0;
-	if (!text_span_find_near_call_after_push_reg(exe, branch, 0x180u, 0x50, true, &tgt)) {
+	if (!text_span_find_near_call_after_push_reg(exe, branch, kXpBranchScanSpan, x86::kOpPushEax, true, &tgt)) {
 		return false;
 	}
 	out->handlerRva = tgt;

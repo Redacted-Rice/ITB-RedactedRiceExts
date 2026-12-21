@@ -20,6 +20,10 @@ namespace dynamic::console::command_explore {
 
 namespace {
 
+constexpr std::uint32_t kRefNearCallSpan = 0x220u;
+constexpr std::uint32_t kAdjacentCallSiteMaxGap = 0x80u;
+constexpr std::uint32_t kHandlerIslandVectorScanSpan = 0x600u;
+
 // Explore handler touches ExploreMap island vector begin/end (object offsets in layout.h).
 bool search_island_vector_offsets(const ExeImageInfo& exe, std::uint32_t fnRva, std::uint32_t fnSpan) {
 	RvaRange fnBody{};
@@ -32,20 +36,20 @@ bool search_island_vector_offsets(const ExeImageInfo& exe, std::uint32_t fnRva, 
 
 bool search_handler_from_ref(const ExeImageInfo& exe, std::uint32_t refRva, std::uint32_t* handlerRva) {
 	std::vector<dynamic::scan::NearCallSite> sites;
-	if (!text_span_collect_near_calls(exe, refRva, 0x220, &sites)) {
+	if (!text_span_collect_near_calls(exe, refRva, kRefNearCallSpan, &sites)) {
 		return false;
 	}
 
 	for (std::size_t i = 0; i + 1 < sites.size(); ++i) {
 		const std::uint32_t t1 = sites[i].targetRva;
 		const std::uint32_t t2 = sites[i + 1].targetRva;
-		if (sites[i + 1].siteRva > sites[i].siteRva + 0x80) {
+		if (sites[i + 1].siteRva > sites[i].siteRva + kAdjacentCallSiteMaxGap) {
 			continue;
 		}
 		if (!exe_match_seh_routine(exe, t1) || !exe_match_seh_routine(exe, t2)) {
 			continue;
 		}
-		if (!search_island_vector_offsets(exe, t2, 0x600u)) {
+		if (!search_island_vector_offsets(exe, t2, kHandlerIslandVectorScanSpan)) {
 			continue;
 		}
 		*handlerRva = t2;
@@ -61,7 +65,7 @@ bool search_handler_from_ref(const ExeImageInfo& exe, std::uint32_t refRva, std:
 			sawToken = true;
 			continue;
 		}
-		if (!search_island_vector_offsets(exe, site.targetRva, 0x600u)) {
+		if (!search_island_vector_offsets(exe, site.targetRva, kHandlerIslandVectorScanSpan)) {
 			continue;
 		}
 		*handlerRva = site.targetRva;

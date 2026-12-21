@@ -276,6 +276,7 @@
     <ClInclude Include="dynamic\internal\scan\exe_scan.h" />
     <ClInclude Include="dynamic\internal\scan\xref_walk.h" />
     <ClInclude Include="dynamic\internal\scan\image_patch.h" />
+    <ClInclude Include="dynamic\internal\scan\x86_instructions.h" />
     <ClInclude Include="dynamic\internal\scan\branch_scan.h" />
     <ClInclude Include="dynamic\internal\discovery\single_handler.h" />
     <ClInclude Include="dynamic\internal\discovery\string_handler.h" />
