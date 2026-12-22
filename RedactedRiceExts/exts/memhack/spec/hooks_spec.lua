@@ -3,6 +3,7 @@
 
 local specHelper = require("helpers/spec_helper")
 local mocks = require("helpers/mocks")
+local testUtil = require("helpers/test_util")
 
 -- Initialize the extension with mock DLL
 local memhack = specHelper.initMemhack()
@@ -299,7 +300,7 @@ describe("Hooks Module", function()
 			hooks.pilotChangedHooks = {}
 
 			-- Re-apply re-entrant wrapper
-			stateTracker:wrapHooksToUpdateStateTrackers()
+			testUtil.wrapStateTrackerHookFires(stateTracker)
 
 			mockPilot = mocks.createMockPilot({pilotId = "TestPilot", level = 1, xp = 10})
 		end)

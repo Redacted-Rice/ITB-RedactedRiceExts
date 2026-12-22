@@ -383,20 +383,4 @@ function stateTracker:buildReentrantHookWrapper(hookName, stateDef, tracker)
 	end
 end
 
-function stateTracker:wrapHooksToUpdateStateTrackers()
-	-- Wrap pilot changed hook with re-entrant support
-	memhack._subobjects.hooks.firePilotChangedHooks = self:buildReentrantHookWrapper(
-		"PilotChanged",
-		memhack.structs.Pilot.stateDefinition,
-		self._pilotTrackers
-	)
-
-	-- Wrap skill changed hook with re-entrant support
-	memhack._subobjects.hooks.firePilotLvlUpSkillChangedHooks = self:buildReentrantHookWrapper(
-		"PilotLvlUpSkillChanged",
-		memhack.structs.PilotLvlUpSkill.stateDefinition,
-		self._skillTrackers
-	)
-end
-
 return stateTracker

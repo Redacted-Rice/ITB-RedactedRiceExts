@@ -5,6 +5,7 @@
 
 local specHelper = require("helpers/spec_helper")
 local mocks = require("helpers/mocks")
+local testUtil = require("helpers/test_util")
 
 -- Initialize the extension with mock DLL
 local memhack = specHelper.initMemhack()
@@ -224,7 +225,7 @@ describe("Pilot Skill Changed Hook", function()
 		before_each(function()
 			-- Re-apply re-entrant wrapper for this test suite
 			-- (main before_each rebuilds broadcast functions which removes the wrapper)
-			memhack.stateTracker:wrapHooksToUpdateStateTrackers()
+			testUtil.wrapStateTrackerHookFires(memhack.stateTracker)
 		end)
 		
 		it("should queue re-entrant calls and re-fire with actual state changes", function()

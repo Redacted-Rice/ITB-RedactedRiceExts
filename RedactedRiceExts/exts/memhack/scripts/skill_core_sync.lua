@@ -917,10 +917,4 @@ function skillCoreSync.onMissionEnd(mission)
 	skillCoreSync.setIsInMission(false)
 end
 
-function skillCoreSync.init()
-	modApi.events.onPostLoadGame:subscribe(skillCoreSync.onPostLoadGame)
-	modApi.events.onMissionStart:subscribe(skillCoreSync.onMissionStart)
-	modApi.events.onMissionEnd:subscribe(skillCoreSync.onMissionEnd)
-end
-
 return skillCoreSync
