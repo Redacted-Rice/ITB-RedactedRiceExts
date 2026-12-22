@@ -28,3 +28,4 @@ end
 modApi.events.onModsInitialized:subscribe(function()
 	hangar._patchForMemhack()
 end)
+

@@ -33,7 +33,6 @@ local ceo = {
 
 	rootsByCorp = {},
 	_available = false,
-	_registered = false,
 }
 
 -- Adds the standard ceo path if no path present or else uses the passed path
@@ -207,17 +206,6 @@ function ceo:replacePortrait(corpKey, toImagePath)
 	self:_replacePortraitInstances(fromPtr, toPtr)
 	return true
 end
-
-function ceo:init()
-	if not self._registered then
-		-- onModsFirstLoaded runs once after first loadModContent (mod_loader).
-		modApi.events.onModsFirstLoaded:subscribe(function()
-			self:bind()
-		end)
-		self._registered = true
-	end
-end
-
 
 -- Tries to read the ceo image path string which should be immediately before the resource pointer
 function ceo:_tryReadCorpCeoPath(ptrFieldAddr)
