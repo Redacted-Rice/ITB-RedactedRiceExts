@@ -68,4 +68,17 @@ function M.makeMockLvlUpSkill(address, opts)
 	}
 end
 
+function M.wrapStateTrackerHookFires(stateTracker)
+	memhack.hooks.firePilotChangedHooks = stateTracker:buildReentrantHookWrapper(
+		"PilotChanged",
+		memhack.structs.Pilot.stateDefinition,
+		stateTracker._pilotTrackers
+	)
+	memhack.hooks.firePilotLvlUpSkillChangedHooks = stateTracker:buildReentrantHookWrapper(
+		"PilotLvlUpSkillChanged",
+		memhack.structs.PilotLvlUpSkill.stateDefinition,
+		stateTracker._skillTrackers
+	)
+end
+
 return M

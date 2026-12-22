@@ -28,10 +28,6 @@ memhack.getTextWrappers = require(path.."utils/get_text_wrappers")
 local logger = memhack.logger
 local SUBMODULE = logger.register("Memhack", "Core", memhack.DEBUG.ENABLED)
 
-local stateTracker = nil
-local upgradeMenuTracker = nil
-local deployZoneTracker = nil
-
 function memhack:init(mockDll)
 	-- Allow injecting a mock DLL for testing
 	if mockDll then
@@ -101,22 +97,13 @@ function memhack:init(mockDll)
 	require(path.."appended_fns/pawn")
 	require(path.."appended_fns/hangar")
 
-	-- Now initialize state tracker which references the structs
-	-- Wrap hooks to update state trackers to prevent double firing from state tracking
-	self._subobjects.stateTracker = require(path.."scripts/state_tracker")
+	require(path.."scripts/trackers"):init(self._subobjects)
+
 	self._subobjects.skillCoreSync = require(path.."scripts/skill_core_sync")
-	self._subobjects.upgradeMenuTracker = require(path.."scripts/upgrade_menu_tracker")
-	self._subobjects.deployZoneTracker = require(path.."scripts/deploy_zone_tracker")
 	self._subobjects.ceo = require(path.."scripts/ceo")
 
 	self:exposeAPI()
 
-	stateTracker = self._subobjects.stateTracker
-	upgradeMenuTracker = self._subobjects.upgradeMenuTracker
-	deployZoneTracker = self._subobjects.deployZoneTracker
-
-	self._subobjects.stateTracker:wrapHooksToUpdateStateTrackers()
-	self._subobjects.skillCoreSync:init()
 	self._subobjects.ceo:init()
 
 	local ok, bindErr = self:bindDynamic()
@@ -166,7 +153,25 @@ function memhack:load()
 end
 
 function memhack:addEvents()
-	-- Per-frame: upgrade menu pawn/pilot selection (see upgrade_menu_tracker.lua)
+	local trackers = self._subobjects.trackers
+	local stateTracker = trackers.stateTracker
+	local upgradeMenuTracker = trackers.upgradeMenuTracker
+	local deployZoneTracker = trackers.deployZoneTracker
+	local skillCoreSync = self._subobjects.skillCoreSync
+
+	-- Re-entrant wrappers keep state_tracker snapshots in sync with hook callbacks
+	memhack._subobjects.hooks.firePilotChangedHooks = stateTracker:buildReentrantHookWrapper(
+		"PilotChanged",
+		memhack.structs.Pilot.stateDefinition,
+		stateTracker._pilotTrackers
+	)
+	memhack._subobjects.hooks.firePilotLvlUpSkillChangedHooks = stateTracker:buildReentrantHookWrapper(
+		"PilotLvlUpSkillChanged",
+		memhack.structs.PilotLvlUpSkill.stateDefinition,
+		stateTracker._skillTrackers
+	)
+
+	-- Per-frame: upgrade menu pawn/pilot selection (see trackers/upgrade_menu_tracker.lua)
 	modApi.events.onFrameDrawStart:subscribe(function()
 		upgradeMenuTracker:_checkForChanges()
 	end)
@@ -214,6 +219,19 @@ function memhack:addEvents()
 
 	modApi.events.onDeploymentPhaseEnd:subscribe(function()
 		deployZoneTracker:_reset()
+	end)
+
+	-- Skill bonus cores on load and mission boundaries (see scripts/skill_core_sync.lua)
+	modApi.events.onPostLoadGame:subscribe(function()
+		skillCoreSync.onPostLoadGame()
+	end)
+
+	modApi.events.onMissionStart:subscribe(function()
+		skillCoreSync.onMissionStart()
+	end)
+
+	modApi.events.onMissionEnd:subscribe(function(mission)
+		skillCoreSync.onMissionEnd(mission)
 	end)
 
 end
