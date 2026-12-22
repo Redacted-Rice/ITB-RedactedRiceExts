@@ -104,8 +104,6 @@ function memhack:init(mockDll)
 
 	self:exposeAPI()
 
-	self._subobjects.ceo:init()
-
 	local ok, bindErr = self:bindDynamic()
 	if ok then
 		logger.logInfo(SUBMODULE, "Dynamic bind completed")
@@ -158,6 +156,7 @@ function memhack:addEvents()
 	local upgradeMenuTracker = trackers.upgradeMenuTracker
 	local deployZoneTracker = trackers.deployZoneTracker
 	local skillCoreSync = self._subobjects.skillCoreSync
+	local ceo = self._subobjects.ceo
 
 	-- Re-entrant wrappers keep state_tracker snapshots in sync with hook callbacks
 	memhack._subobjects.hooks.firePilotChangedHooks = stateTracker:buildReentrantHookWrapper(
@@ -232,6 +231,11 @@ function memhack:addEvents()
 
 	modApi.events.onMissionEnd:subscribe(function(mission)
 		skillCoreSync.onMissionEnd(mission)
+	end)
+
+	-- CEO portrait bind after first loadModContent (see scripts/ceo.lua)
+	modApi.events.onModsFirstLoaded:subscribe(function()
+		ceo:bind()
 	end)
 
 end
