@@ -9,6 +9,7 @@ describe("UpgradeMenuTracker", function()
 	local pawnCalls
 	local pilotCalls
 	local missionActive
+	local portraitVisible
 
 	local function makePawn(pilot)
 		return {
@@ -26,6 +27,11 @@ describe("UpgradeMenuTracker", function()
 		pawnCalls = {}
 		pilotCalls = {}
 		missionActive = false
+		portraitVisible = true
+
+		tracker._isUpgradePortraitVisible = function()
+			return portraitVisible
+		end
 
 		_G.GetCurrentMission = function()
 			if missionActive then
@@ -153,6 +159,61 @@ describe("UpgradeMenuTracker", function()
 		assert.is_nil(pilotCalls[1].pawn)
 		assert.is_nil(pilotCalls[1].pilot)
 		assert.are.same(pilot, pilotCalls[1].oldPilot)
+	end)
+
+	it("fires open and close when portrait visibility toggles with the same pawn id", function()
+		local pilot = { id = "PilotA" }
+		local pawn = makePawn(pilot)
+
+		_G.Game = {
+			GetUpgradeSelectedPawnId = function()
+				return 0
+			end,
+			GetUpgradeSelectedPawn = function()
+				return pawn
+			end,
+		}
+
+		portraitVisible = false
+		tracker:_checkForChanges()
+		assert.are.equal(0, #pawnCalls)
+
+		portraitVisible = true
+		tracker:_checkForChanges()
+
+		assert.are.equal(1, #pawnCalls)
+		assert.are.same(pawn, pawnCalls[1].pawn)
+		assert.is_nil(pawnCalls[1].oldPawn)
+
+		portraitVisible = false
+		pawnCalls = {}
+		pilotCalls = {}
+		tracker:_checkForChanges()
+
+		assert.are.equal(1, #pawnCalls)
+		assert.is_nil(pawnCalls[1].pawn)
+		assert.are.same(pawn, pawnCalls[1].oldPawn)
+	end)
+
+	it("does not fire selection while portrait is hidden", function()
+		local pilot = { id = "PilotA" }
+		local pawn = makePawn(pilot)
+
+		_G.Game = {
+			GetUpgradeSelectedPawnId = function()
+				return 0
+			end,
+			GetUpgradeSelectedPawn = function()
+				return pawn
+			end,
+		}
+
+		portraitVisible = false
+		tracker:_checkForChanges()
+		tracker:_checkForChanges()
+
+		assert.are.equal(0, #pawnCalls)
+		assert.are.equal(0, #pilotCalls)
 	end)
 
 	it("resets when upgrade selection is cleared", function()
