@@ -95,9 +95,20 @@ function stateTracker:captureState(obj, stateDefinition, valsToCheck)
 	return capturedState
 end
 
+-- Compare two state field values for state_tracker snapshots.
+function stateTracker:stateValuesDiffer(oldValue, newValue)
+	if oldValue == newValue then
+		return false
+	end
+	if memhack.helpers.indexedListsEqual(oldValue, newValue) then
+		return false
+	end
+	return true
+end
+
 -- Compare two state tables and return changed fields
--- Note: Compares by reference NOT content - if there is a table, it will not check or
--- detect if it has changed content but ONLY if its the SAME REFERENCE
+-- Scalars compare by value. Indexed lists (e.g. pilot power cores) compare by element.
+-- Other tables compare by reference only.
 -- checkRemoved - If nil or true detect removed fields. If false, only checks fields
 --		in newState (any other in oldState not in new state are ignored)
 function stateTracker:compareStates(oldState, newState, checkRemoved)
@@ -111,7 +122,7 @@ function stateTracker:compareStates(oldState, newState, checkRemoved)
 	-- Check for changed or new values
 	for fieldName, newValue in pairs(newState) do
 		local oldValue = oldState[fieldName]
-		if oldValue ~= newValue then
+		if self:stateValuesDiffer(oldValue, newValue) then
 			changes[fieldName] = {
 				old = oldValue,
 				new = newValue

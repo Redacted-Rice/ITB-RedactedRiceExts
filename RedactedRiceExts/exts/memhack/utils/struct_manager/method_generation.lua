@@ -335,7 +335,7 @@ function methodGeneration.generateStructSetterToFireOnAnyValueChange(hooksObj, f
 		local anyChanged = false
 		local changes = {}
 		for field, newVal in pairs(newVals) do
-			if newVal ~= currentState[field] then
+			if memhack.stateTracker:stateValuesDiffer(currentState[field], newVal) then
 				if settersTable and settersTable[field] then
 					settersTable[field](self, newVal)
 				else
