@@ -551,31 +551,98 @@ function skill_state_tracker:getSkillObjsActive(skillId)
 	return result
 end
 
+function skill_state_tracker:_skillIndicesEqual(indicesA, indicesB)
+	if indicesA == indicesB then
+		return true
+	end
+	if indicesA == nil or indicesB == nil or #indicesA ~= #indicesB then
+		return false
+	end
+	local seen = {}
+	for _, index in ipairs(indicesA) do
+		seen[index] = true
+	end
+	for _, index in ipairs(indicesB) do
+		if not seen[index] then
+			return false
+		end
+	end
+	return true
+end
+
+function skill_state_tracker:_activeMechEntryEqual(oldEntry, newEntry)
+	if oldEntry == nil and newEntry == nil then
+		return true
+	end
+	if oldEntry == nil or newEntry == nil then
+		return false
+	end
+	if oldEntry.pilot:getAddress() ~= newEntry.pilot:getAddress() then
+		return false
+	end
+	return self:_skillIndicesEqual(oldEntry.skillIndices, newEntry.skillIndices)
+end
+
+function skill_state_tracker:_queueActiveHooks(hooksToFire, skillId, pawnId, data, isActive)
+	for _, skillIndex in ipairs(data.skillIndices) do
+		local skillStruct = self:_getSkillByIndex(data.pilot, skillIndex)
+		table.insert(hooksToFire, {
+			skillId = skillId,
+			isActive = isActive,
+			pawnId = pawnId,
+			pilot = data.pilot,
+			skillStruct = skillStruct,
+		})
+	end
+end
+
+function skill_state_tracker:_queueActiveHooksForSlot(hooksToFire, skillId, pawnId, data, isActive)
+	for _, skillIndex in ipairs(data.skillIndices) do
+		local skillStruct = self:_getSkillByIndex(data.pilot, skillIndex)
+		if skill_registry:isInternalSkill(skillId) then
+			return true
+		end
+		table.insert(hooksToFire, {
+			skillId = skillId,
+			isActive = isActive,
+			pawnId = pawnId,
+			pilot = data.pilot,
+			skillStruct = skillStruct,
+		})
+	end
+	return false
+end
+
 -- Determine active skills state for all enabled skills
 -- Returns in internal state format: {skillId -> {pawnId -> {pilot, skillIndices}}}
 function skill_state_tracker:_determineActiveSkillsState()
 	local result = {}
-	if not Game or not Board then return result end
+	if not Game then
+		return result
+	end
 
 	-- Loop through squad pilots once and build state for all skills
 	local squadPilots = Game:GetSquadPilots()
 	for _, pilot in ipairs(squadPilots) do
 		local pawnId = pilot:getPawnId()
-		-- Check each skill slot
-		for _, skillIndex in ipairs(self:getPilotEarnedSkillIndexes(pilot)) do
-			local skill = self:_getSkillByIndex(pilot, skillIndex)
-			if skill then
-				local skillId = skill:getIdStr()
-				if not result[skillId] then
-					result[skillId] = {}
+		if pawnId == nil then
+			-- Pilot in storage is not active on a squad mech
+		else
+			for _, skillIndex in ipairs(self:getPilotEarnedSkillIndexes(pilot)) do
+				local skill = self:_getSkillByIndex(pilot, skillIndex)
+				if skill then
+					local skillId = skill:getIdStr()
+					if not result[skillId] then
+						result[skillId] = {}
+					end
+					if not result[skillId][pawnId] then
+						result[skillId][pawnId] = {
+							pilot = pilot,
+							skillIndices = {},
+						}
+					end
+					table.insert(result[skillId][pawnId].skillIndices, skillIndex)
 				end
-				if not result[skillId][pawnId] then
-					result[skillId][pawnId] = {
-						pilot = pilot,
-						skillIndices = {},
-					}
-				end
-				table.insert(result[skillId][pawnId].skillIndices, skillIndex)
 			end
 		end
 	end
@@ -586,8 +653,7 @@ end
 -- Update active skills state and fire hooks for changes
 -- Only fires hooks if we're in a game
 function skill_state_tracker:_updateActiveSkills()
-	if not Game or not Board then
-		-- No game active or no board, clear all active skills
+	if not Game then
 		self._activeSkills = {}
 		return
 	end
@@ -595,50 +661,32 @@ function skill_state_tracker:_updateActiveSkills()
 	-- Determine new active skills state (already in internal format)
 	local newActiveSkills = self:_determineActiveSkillsState()
 	local hooksToFire = {}
-	local pilotsToRecombine = {}
 	local skillsModified = false
 
-	-- Check for newly active skills
+	-- Newly active skills and pilot or earned-slot changes on an existing mech
 	for skillId, newMechs in pairs(newActiveSkills) do
 		local oldMechs = self._activeSkills[skillId] or {}
 		for pawnId, data in pairs(newMechs) do
-			if not oldMechs[pawnId] then
-				-- Queue hook for each skill instance
-				for _, skillIndex in ipairs(data.skillIndices) do
-					local skillStruct = self:_getSkillByIndex(data.pilot, skillIndex)
-					if skill_registry:isInternalSkill(skillId) then
-						skillsModified = true
-						pilotsToRecombine[data.pilot] = true
-					else
-						table.insert(hooksToFire, {
-							skillId = skillId,
-							isActive = true,
-							pawnId = pawnId,
-							pilot = data.pilot,
-							skillStruct = skillStruct,
-						})
-					end
+			local oldData = oldMechs[pawnId]
+			if not oldData then
+				if self:_queueActiveHooksForSlot(hooksToFire, skillId, pawnId, data, true) then
+					skillsModified = true
+				end
+			elseif not self:_activeMechEntryEqual(oldData, data) then
+				self:_queueActiveHooks(hooksToFire, skillId, pawnId, oldData, false)
+				if self:_queueActiveHooksForSlot(hooksToFire, skillId, pawnId, data, true) then
+					skillsModified = true
 				end
 			end
 		end
 	end
 
-	-- Check for newly inactive skills
+	-- Newly inactive skills
 	for skillId, oldMechs in pairs(self._activeSkills) do
 		local newMechs = newActiveSkills[skillId] or {}
 		for pawnId, data in pairs(oldMechs) do
 			if not newMechs[pawnId] then
-				-- Queue hook for each skill instance. Skill may be nil if pilot was removed
-				for _, skillIndex in ipairs(data.skillIndices) do
-					local skillStruct = self:_getSkillByIndex(data.pilot, skillIndex)
-					table.insert(hooksToFire, {
-						skillId = skillId,
-						isActive = false,
-						pawnId = pawnId,
-						pilot = data.pilot,
-						skillStruct = skillStruct,
-					})
-				end
+				self:_queueActiveHooks(hooksToFire, skillId, pawnId, data, false)
 			end
 		end
 	end

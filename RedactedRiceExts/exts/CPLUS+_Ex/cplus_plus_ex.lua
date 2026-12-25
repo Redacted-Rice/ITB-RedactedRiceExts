@@ -350,6 +350,10 @@ function cplus_plus_ex:addEvents()
 		time_traveler:_searchForTimeTraveler()
 	end)
 
+	memhack.hooks.events.onUpgradeSelectedPilotChanged:subscribe(function()
+		skill_state_tracker:_updateAllStates()
+	end)
+
 	-- Memhack events for skill state tracking
 	memhack.events.onPilotChanged:subscribe(function(pilot, changes)
 		logger.logDebug(TRIGGER_EVENTS, "onPilotChanged")
