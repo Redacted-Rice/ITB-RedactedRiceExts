@@ -22,7 +22,7 @@ const size_t CHUNK_THRESHOLD = 4096;
 struct MemoryRegion {
 	uintptr_t base;
 	size_t size;
-	
+
 	MemoryRegion() : base(0), size(0) {}
 	MemoryRegion(uintptr_t b, size_t s) : base(b), size(s) {}
 };
@@ -102,7 +102,15 @@ public:
 	// Timing
 	virtual void setCheckTiming(bool enabled) { checkTiming = enabled; }
 	virtual bool getCheckTiming() const { return checkTiming; }
-	
+
+	// Limit first scan to process heap regions (Lua: regions = "heap")
+	virtual void setHeapOnly(bool enabled) { heapOnly = enabled; }
+	virtual bool getHeapOnly() const { return heapOnly; }
+
+	// Limit first scan to PE sections of the main executable (Lua: regions = ".data" or {".text", ...})
+	virtual void setExeSections(const std::vector<std::string, ScannerAllocator<std::string>>& sectionNames);
+	virtual const std::vector<std::string, ScannerAllocator<std::string>>& getExeSections() const { return exeSections; }
+
 	// Parallelization control
 	static void setNumThreads(int numThreads); // 0 = auto (use all cores), 1 = single-threaded
 	static int getNumThreads();
@@ -116,6 +124,8 @@ protected:
 	bool firstScanDone;
 	bool maxResultsReached;
 	bool checkTiming;
+	bool heapOnly;
+	std::vector<std::string, ScannerAllocator<std::string>> exeSections;
 	ScanType lastScanType;
 
 	// Error tracking (mutable so const methods can log errors)
@@ -141,6 +151,8 @@ protected:
 
 	// Enumerate all safe memory regions for scanning
 	std::vector<MemoryRegion> enumerateSafeRegions();
+	std::vector<MemoryRegion> enumerateHeapRegions();
+	std::vector<MemoryRegion> enumerateExeSectionRegions() const;
 
 	// Base class provides default region loop implementation
 	virtual void firstScanImpl(ScanType scanType, const void* targetValue, size_t valueSize);

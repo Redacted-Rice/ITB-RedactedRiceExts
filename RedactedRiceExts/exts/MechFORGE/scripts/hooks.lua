@@ -11,7 +11,8 @@ local hooks = {
 	--  slot (string) - the slot that changed (mech_forge.VANILLA_UPGRADES.HEALTH or .MOVE)
 	--  pawn (Pawn) - the pawn
 	--  pawnId (number) - the pawn ID
-	--  mechType (string) - the mech type
+	--  oldConfig (table|nil) - MechFORGE upgrade config before the change
+	--  newConfig (table|nil) - MechFORGE upgrade config after the change
 	--  oldList (table) - previous core power list (e.g. { memhack.CORE_TYPE_NONE })
 	--  newList (table) - new core power list (e.g. { memhack.CORE_TYPE_NORMAL })
 	"mechUpgradeCoreChanged",
@@ -20,7 +21,7 @@ local hooks = {
 	--  slot (string) - the slot that changed (mech_forge.VANILLA_UPGRADES.HEALTH or .MOVE)
 	--  pawn (Pawn) - the pawn
 	--  pawnId (number) - the pawn ID
-	--  mechType (string) - the mech type
+	--  config (table|nil) - MechFORGE upgrade config for this powered transition
 	--  newList (table) - core power list now powered (e.g. { memhack.CORE_TYPE_NORMAL })
 	"mechUpgradePowered",
 
@@ -28,7 +29,7 @@ local hooks = {
 	--  slot (string) - the slot that changed (mech_forge.VANILLA_UPGRADES.HEALTH or .MOVE)
 	--  pawn (Pawn) - the pawn
 	--  pawnId (number) - the pawn ID
-	--  mechType (string) - the mech type
+	--  config (table|nil) - MechFORGE upgrade config for this unpowered transition
 	--  oldList (table) - core power list that was powered (e.g. { memhack.CORE_TYPE_NORMAL })
 	"mechUpgradeUnpowered",
 }

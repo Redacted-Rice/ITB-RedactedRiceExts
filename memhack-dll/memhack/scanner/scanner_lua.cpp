@@ -313,6 +313,80 @@ void pushSequenceValueToLua(lua_State* L, Scanner* scanner, const ScanResult& re
 	}
 }
 
+enum class ScannerRegionMode {
+	All,
+	Heap,
+	ExeSections,
+};
+
+static void pushExeSectionNames(lua_State* L, int tableIndex,
+	std::vector<std::string, ScannerAllocator<std::string>>& outSections) {
+	const int tableAt = lua_gettop(L);
+	const int entryCount = (int)lua_objlen(L, tableAt);
+	if (entryCount < 1) {
+		luaL_error(L, "regions table must contain at least one PE section name");
+	}
+
+	for (int i = 1; i <= entryCount; ++i) {
+		lua_rawgeti(L, tableAt, i);
+		if (!lua_isstring(L, -1)) {
+			luaL_error(L, "regions table entries must be strings");
+		}
+		const char* sectionName = lua_tostring(L, -1);
+		if (!sectionName || sectionName[0] == '\0') {
+			luaL_error(L, "regions table entries must be non-empty strings");
+		}
+		std::string lowerName = toLower(sectionName);
+		if (lowerName == "heap" || lowerName == "all") {
+			luaL_error(L, "regions table entries must be PE section names (not \"heap\" or \"all\")");
+		}
+		outSections.emplace_back(sectionName);
+		lua_pop(L, 1);
+	}
+}
+
+static bool parseRegionsOption(lua_State* L, int tableIndex, ScannerRegionMode& outMode,
+	std::vector<std::string, ScannerAllocator<std::string>>& outSections) {
+	lua_getfield(L, tableIndex, "regions");
+	if (lua_isnil(L, -1)) {
+		lua_pop(L, 1);
+		outMode = ScannerRegionMode::All;
+		return true;
+	}
+
+	if (lua_isstring(L, -1)) {
+		const char* regionSpec = lua_tostring(L, -1);
+		if (!regionSpec || regionSpec[0] == '\0') {
+			lua_pop(L, 1);
+			luaL_error(L, "regions string must be non-empty");
+			return false;
+		}
+
+		std::string lowerSpec = toLower(regionSpec);
+		if (lowerSpec == "all") {
+			outMode = ScannerRegionMode::All;
+		} else if (lowerSpec == "heap") {
+			outMode = ScannerRegionMode::Heap;
+		} else {
+			outMode = ScannerRegionMode::ExeSections;
+			outSections.emplace_back(regionSpec);
+		}
+		lua_pop(L, 1);
+		return true;
+	}
+
+	if (lua_istable(L, -1)) {
+		outMode = ScannerRegionMode::ExeSections;
+		pushExeSectionNames(L, lua_gettop(L), outSections);
+		lua_pop(L, 1);
+		return true;
+	}
+
+	lua_pop(L, 1);
+	luaL_error(L, "regions must be \"all\", \"heap\", a PE section name, or an array of section names");
+	return false;
+}
+
 int scanner_create(lua_State* L) {
 	// Get data type
 	const char* dataTypeStr = luaL_checkstring(L, 1);
@@ -322,6 +396,8 @@ int scanner_create(lua_State* L) {
 	size_t maxResults = 100000;
 	size_t alignment = 0;
 	bool checkTiming = false;
+	ScannerRegionMode regionMode = ScannerRegionMode::All;
+	std::vector<std::string, ScannerAllocator<std::string>> exeSections;
 
 	if (lua_istable(L, 2)) {
 		lua_pushstring(L, "maxResults");
@@ -356,6 +432,10 @@ int scanner_create(lua_State* L) {
 			checkTiming = lua_toboolean(L, -1);
 		}
 		lua_pop(L, 1);
+
+		if (!parseRegionsOption(L, 2, regionMode, exeSections)) {
+			return 0;
+		}
 	}
 
 	// Create appropriate scanner based on data type
@@ -388,6 +468,11 @@ int scanner_create(lua_State* L) {
 
 	// Set timing option
 	scanner->setCheckTiming(checkTiming);
+	if (regionMode == ScannerRegionMode::Heap) {
+		scanner->setHeapOnly(true);
+	} else if (regionMode == ScannerRegionMode::ExeSections) {
+		scanner->setExeSections(exeSections);
+	}
 
 	// Set metatable for garbage collection
 	luaL_getmetatable(L, "Scanner");
@@ -816,56 +901,34 @@ void add_scanner_functions(lua_State* L) {
 	luaL_newmetatable(L, "Scanner");
 
 	// Set __gc for garbage collection
-	lua_pushstring(L, "__gc");
-	lua_pushcfunction(L, scanner_destroy);
-	lua_rawset(L, -3);
+	lua_rawset_cfunction(L, "__gc", scanner_destroy);
 
 	// Set __index to itself for methods
 	lua_pushstring(L, "__index");
 	lua_newtable(L);
 
-	lua_pushstring(L, "firstScan");
-	lua_pushcfunction(L, scanner_first_scan);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "rescan");
-	lua_pushcfunction(L, scanner_rescan);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "getResults");
-	lua_pushcfunction(L, scanner_get_results);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "getResultCount");
-	lua_pushcfunction(L, scanner_get_result_count);
-	lua_rawset(L, -3);
-
-	lua_pushstring(L, "reset");
-	lua_pushcfunction(L, scanner_reset);
-	lua_rawset(L, -3);
+	lua_rawset_cfunction(L, "firstScan", scanner_first_scan);
+	lua_rawset_cfunction(L, "rescan", scanner_rescan);
+	lua_rawset_cfunction(L, "getResults", scanner_get_results);
+	lua_rawset_cfunction(L, "getResultCount", scanner_get_result_count);
+	lua_rawset_cfunction(L, "reset", scanner_reset);
 
 	lua_rawset(L, -3);
 	lua_pop(L, 1); // Pop metatable
 
-	lua_pushstring(L, "new");
-	lua_pushcfunction(L, scanner_create);
-	lua_rawset(L, -3);
+	lua_rawset_cfunction(L, "new", scanner_create);
 
 	// Create StructSearch metatable
 	luaL_newmetatable(L, "StructSearch");
 
 	// Set __gc for garbage collection
-	lua_pushstring(L, "__gc");
-	lua_pushcfunction(L, struct_search_destroy);
-	lua_rawset(L, -3);
+	lua_rawset_cfunction(L, "__gc", struct_search_destroy);
 
 	// Set __index to itself for methods
 	lua_pushstring(L, "__index");
 	lua_newtable(L);
 
-	lua_pushstring(L, "addField");
-	lua_pushcfunction(L, struct_search_add_field);
-	lua_rawset(L, -3);
+	lua_rawset_cfunction(L, "addField", struct_search_add_field);
 
 	lua_rawset(L, -3);
 	lua_pop(L, 1); // Pop metatable
@@ -874,34 +937,32 @@ void add_scanner_functions(lua_State* L) {
 	lua_newtable(L);
 
 	// StructSearch.new constructor
-	lua_pushstring(L, "new");
-	lua_pushcfunction(L, struct_search_create);
-	lua_rawset(L, -3);
+	lua_rawset_cfunction(L, "new", struct_search_create);
 
 	lua_rawset(L, -3);
 
 	// Add scan type constants
 	lua_pushstring(L, "SCAN_TYPE");
 	lua_newtable(L);
-	lua_pushstring(L, "EXACT"); lua_pushstring(L, "exact"); lua_rawset(L, -3);
-	lua_pushstring(L, "INCREASED"); lua_pushstring(L, "increased"); lua_rawset(L, -3);
-	lua_pushstring(L, "DECREASED"); lua_pushstring(L, "decreased"); lua_rawset(L, -3);
-	lua_pushstring(L, "CHANGED"); lua_pushstring(L, "changed"); lua_rawset(L, -3);
-	lua_pushstring(L, "UNCHANGED"); lua_pushstring(L, "unchanged"); lua_rawset(L, -3);
-	lua_pushstring(L, "NOT"); lua_pushstring(L, "not"); lua_rawset(L, -3);
+	lua_rawset_string(L, "EXACT", "exact");
+	lua_rawset_string(L, "INCREASED", "increased");
+	lua_rawset_string(L, "DECREASED", "decreased");
+	lua_rawset_string(L, "CHANGED", "changed");
+	lua_rawset_string(L, "UNCHANGED", "unchanged");
+	lua_rawset_string(L, "NOT", "not");
 	lua_rawset(L, -3);
 
 	// Add data type constants
 	lua_pushstring(L, "DATA_TYPE");
 	lua_newtable(L);
-	lua_pushstring(L, "BYTE"); lua_pushstring(L, "byte"); lua_rawset(L, -3);
-	lua_pushstring(L, "INT"); lua_pushstring(L, "int"); lua_rawset(L, -3);
-	lua_pushstring(L, "FLOAT"); lua_pushstring(L, "float"); lua_rawset(L, -3);
-	lua_pushstring(L, "DOUBLE"); lua_pushstring(L, "double"); lua_rawset(L, -3);
-	lua_pushstring(L, "BOOL"); lua_pushstring(L, "bool"); lua_rawset(L, -3);
-	lua_pushstring(L, "STRING"); lua_pushstring(L, "string"); lua_rawset(L, -3);
-	lua_pushstring(L, "ITB_STRING"); lua_pushstring(L, "itb_string"); lua_rawset(L, -3);
-	lua_pushstring(L, "BYTE_ARRAY"); lua_pushstring(L, "byte_array"); lua_rawset(L, -3);
-	lua_pushstring(L, "STRUCT"); lua_pushstring(L, "struct"); lua_rawset(L, -3);
+	lua_rawset_string(L, "BYTE", "byte");
+	lua_rawset_string(L, "INT", "int");
+	lua_rawset_string(L, "FLOAT", "float");
+	lua_rawset_string(L, "DOUBLE", "double");
+	lua_rawset_string(L, "BOOL", "bool");
+	lua_rawset_string(L, "STRING", "string");
+	lua_rawset_string(L, "ITB_STRING", "itb_string");
+	lua_rawset_string(L, "BYTE_ARRAY", "byte_array");
+	lua_rawset_string(L, "STRUCT", "struct");
 	lua_rawset(L, -3);
 }

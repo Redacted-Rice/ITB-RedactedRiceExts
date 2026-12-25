@@ -19,10 +19,10 @@ MemhackPoint[selfSetter] = function(self, objOrStructOrPoint)
 		}
 	elseif type(objOrStructOrPoint) == "userdata" and GetUserdataType(objOrStructOrPoint) == "Point" then
 		vals = {
-			x = objOrStructOrPoint:x(),
-			y = objOrStructOrPoint:y(),
+			x = objOrStructOrPoint.x,
+			y = objOrStructOrPoint.y,
 		}
-    end
+	end
 	self:setX(vals.x)
 	self:setY(vals.y)
 end

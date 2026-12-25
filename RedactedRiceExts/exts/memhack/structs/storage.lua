@@ -3,7 +3,7 @@
 local MemhackStorage = memhack.structManager:define("Storage", {
 	-- hide getter because we are just custom wrapping the vector to account for the
 	-- extra objects
-	vector = { offset = 0x0, type = "struct", subType = "Vector", hideGetter = true, --[[structs don't define setters]] },
+	vector = { offset = 0x0, type = "struct", subType = "IntVector", hideGetter = true, --[[structs don't define setters]] },
 })
 
 MemhackStorage.UNUSABLE_ENTRIES = 3
@@ -14,15 +14,16 @@ end
 
 -- 1 indexed
 function MemhackStorage:getAt(idx)
-	local idxAddress = self:_getVector():getPtrAt(idx + self.UNUSABLE_ENTRIES)
+	local idxAddress = self:_getVector():getAt(idx + self.UNUSABLE_ENTRIES)
 	local result = memhack.structs.StorageObject.new(idxAddress)
 	return result
 end
 
 -- 1 indexed
 function MemhackStorage:getRange(startIdx, endIdx)
-	local addresses = self:_getVector():getPtrsRange(
-			startIdx + self.UNUSABLE_ENTRIES, endIdx + self.UNUSABLE_ENTRIES)
+	local offset = self.UNUSABLE_ENTRIES
+	local addresses = self:_getVector():getRange(
+			startIdx + offset, endIdx + offset)
 	local objects = {}
 	for _, address in ipairs(addresses) do
 		table.insert(objects, memhack.structs.StorageObject.new(address))

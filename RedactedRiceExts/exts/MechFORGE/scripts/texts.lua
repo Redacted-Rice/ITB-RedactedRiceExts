@@ -54,31 +54,62 @@ function mf_texts:_getCustomUpgradeConfig(pawn, slot)
 	if not pawn then
 		return nil
 	end
-	return registry:getCustomMechUpgradeConfig(utils.getMechType(pawn), slot)
+	return registry:getUpgradeConfigForPawn(pawn, slot)
 end
 
-function mf_texts:_getUpgradeLabelForSlot(pawn, slot)
-	if not pawn then return nil end
-	local config = self:_getCustomUpgradeConfig(pawn, slot)
-	if config then
-		return utils.resolveText(config.label, pawn)
+function mf_texts:_getUpgradeMenuPawn()
+	if not Game then
+		return nil
 	end
-	return nil
+	return Game:GetUpgradeSelectedPawn()
 end
 
-local DEFAULT_CUSTOM_TOOLTIP = "Custom upgrade without a description. Usual bonus for this upgrade do not apply."
-function mf_texts:_getUpgradeTooltipForSlot(pawn, slot, default)
-	if not pawn then return default end
+function mf_texts:_appliesVanillaBonusOverride(pawn, slot)
 	local config = self:_getCustomUpgradeConfig(pawn, slot)
+	return config and config.coreSlots > 0 and config.compensateVanillaBonus ~= false
+end
 
-	if config then
-		if config.tooltip then
-			return self._utils.resolveText(config.tooltip, pawn)
-		else
-			return DEFAULT_CUSTOM_TOOLTIP
-		end
+function mf_texts:_getVanillaInnateLabelTextId(slot)
+	if slot == mech_forge.VANILLA_UPGRADES.MOVE then
+		return "Upgrade_MoveLabel"
 	end
-	return default
+	return "Upgrade_HealthLabel"
+end
+
+-- modApi label override. Nil keeps the vanilla hangar string
+function mf_texts:_getUpgradeLabelOverrideForSlot(pawn, slot)
+	local config = self:_getCustomUpgradeConfig(pawn, slot)
+	if not config or not config.name then
+		return nil
+	end
+	return utils.resolveText(config.name, pawn)
+end
+
+function mf_texts:_getInnateSlotTooltipTitle(pawn, slot)
+	local config = self:_getCustomUpgradeConfig(pawn, slot)
+	if not config then
+		return nil
+	end
+	if config.name then
+		return utils.resolveText(config.name, pawn)
+	end
+	return GetVanillaText(self:_getVanillaInnateLabelTextId(slot))
+end
+
+function mf_texts:_getCustomUpgradeTooltip(pawn, slot)
+	local config = self:_getCustomUpgradeConfig(pawn, slot)
+	if not config or not config.tooltip then
+		return nil
+	end
+	return self._utils.resolveText(config.tooltip, pawn)
+end
+
+function mf_texts:_isInnateSlotTooltipActive(slot)
+	if not self._isUpgradeMenuOpen() then
+		return false
+	end
+	local config = self:_getCustomUpgradeConfig(self:_getUpgradeMenuPawn(), slot)
+	return config ~= nil and config.tooltip ~= nil
 end
 
 function mf_texts:_trackInnateSlotFromTooltip(boxName, slot)
@@ -99,10 +130,9 @@ function mf_texts:_getNoPowerTextForTrackedInnateSlot(pawn, r1)
 		return GetVanillaText(self._notEnoughPowerDefaultText, r1)
 	end
 
-	local mechType = utils.getMechType(pawn)
 	for slot, _ in pairs(self._trackedInnateSlot) do
-		local config = registry:getCustomMechUpgradeConfig(mechType, slot)
-		if config then
+		local config = registry:getUpgradeConfigForPawn(pawn, slot)
+		if config and config.coreSlots > 0 then
 			return GetVanillaText(self._notEnoughPowerDefaultText, tostring(config.coreSlots))
 		end
 	end
@@ -111,14 +141,14 @@ end
 
 function mf_texts:_blankStatUpgradeText(pawn, slot, text, r1, r2, r3)
 	-- If we aren't overrriding this slot, return original text
-	if not pawn or not self:_getCustomUpgradeConfig(pawn, slot) then
+	if not pawn or not self:_appliesVanillaBonusOverride(pawn, slot) then
 		return GetVanillaText(text, r1, r2, r3)
 	end
 	return ""
 end
 
 function mf_texts:_getCombinedStatText(pawn, slot, text, r1, r2, r3)
-	if not self:_getCustomUpgradeConfig(pawn, slot) then
+	if not self:_appliesVanillaBonusOverride(pawn, slot) then
 		return GetVanillaText(text, r1, r2, r3)
 	end
 	local value = self:_upgradeCombinedStatForSlot(pawn, slot)
@@ -128,23 +158,11 @@ end
 
 function mf_texts:_registerTexts()
 	modApi:setText("Upgrade_HealthLabel", memhack.getTextWrappers.basedOnSelectedPawn(function(pawn)
-		return self:_getUpgradeLabelForSlot(pawn, mech_forge.VANILLA_UPGRADES.HEALTH)
+		return self:_getUpgradeLabelOverrideForSlot(pawn, mech_forge.VANILLA_UPGRADES.HEALTH)
 	end))
 
 	modApi:setText("Upgrade_MoveLabel", memhack.getTextWrappers.basedOnSelectedPawn(function(pawn)
-		return self:_getUpgradeLabelForSlot(pawn, mech_forge.VANILLA_UPGRADES.MOVE)
-	end))
-
-	modApi:setText(
-		"MechFORGE_Tooltip_Health", memhack.getTextWrappers.basedOnSelectedPawn(function(pawn)
-			return self:_getUpgradeTooltipForSlot(pawn, mech_forge.VANILLA_UPGRADES.HEALTH,
-					"When powered, mech gains +2 max health.")
-	end))
-
-	modApi:setText(
-		"MechFORGE_Tooltip_Move", memhack.getTextWrappers.basedOnSelectedPawn(function(pawn)
-			return self:_getUpgradeTooltipForSlot(pawn, mech_forge.VANILLA_UPGRADES.MOVE,
-					"When powered, mech gains +1 move speed.")
+		return self:_getUpgradeLabelOverrideForSlot(pawn, mech_forge.VANILLA_UPGRADES.MOVE)
 	end))
 
 	-- There are two versions but this is the one called for the mech upgrades. I think
@@ -174,23 +192,30 @@ function mf_texts:_registerReactorBoxDefs()
 	InGameToolTip.registerBox("upgrade_movement_button", Point(0, 0), slotSize)
 end
 
+-- Vanilla innate rows are 122x32. Overlay inset +1 top/left; width 121 matches hover art.
+local INNATE_SLOT_HITBOX_ADJUST = { top = 1, left = 1 }
+
+function mf_texts:_registerReactorSlotTooltip(boxName, loc, slot)
+	InGameToolTip.forBox(boxName, loc, {
+		static = true,
+		hitboxAdjust = INNATE_SLOT_HITBOX_ADJUST,
+		isActive = function()
+			return self:_isInnateSlotTooltipActive(slot)
+		end,
+		getContent = function()
+			local pawn = self:_getUpgradeMenuPawn()
+			self:_trackInnateSlotFromTooltip(boxName, slot)
+			return self:_getInnateSlotTooltipTitle(pawn, slot),
+					self:_getCustomUpgradeTooltip(pawn, slot)
+		end,
+	})
+end
+
 function mf_texts:_registerReactorSlotTooltips()
-	InGameToolTip.forBox("upgrade_health_button", "upgrade_health_loc", {
-		static = true,
-		isActive = self._isUpgradeMenuOpen,
-		getContent = function()
-			self:_trackInnateSlotFromTooltip("upgrade_health_button", mech_forge.VANILLA_UPGRADES.HEALTH)
-			return "Upgrade_HealthLabel", "MechFORGE_Tooltip_Health"
-		end,
-	})
-	InGameToolTip.forBox("upgrade_movement_button", "upgrade_movement_loc", {
-		static = true,
-		isActive = self._isUpgradeMenuOpen,
-		getContent = function()
-			self:_trackInnateSlotFromTooltip("upgrade_movement_button", mech_forge.VANILLA_UPGRADES.MOVE)
-			return "Upgrade_MoveLabel", "MechFORGE_Tooltip_Move"
-		end,
-	})
+	self:_registerReactorSlotTooltip(
+			"upgrade_health_button", "upgrade_health_loc", mech_forge.VANILLA_UPGRADES.HEALTH)
+	self:_registerReactorSlotTooltip(
+			"upgrade_movement_button", "upgrade_movement_loc", mech_forge.VANILLA_UPGRADES.MOVE)
 end
 
 function mf_texts:init()

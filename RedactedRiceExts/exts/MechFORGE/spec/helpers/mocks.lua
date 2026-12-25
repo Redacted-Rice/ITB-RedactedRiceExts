@@ -29,19 +29,19 @@ end
 
 local function makeCoreListMock(storageRef)
 	local mock = {}
-	function mock:getIntSize()
+	function mock:getSize()
 		return #storageRef
 	end
-	function mock:getIntList()
+	function mock:getList()
 		return copyList(storageRef)
 	end
-	function mock:getIntAt(idx)
+	function mock:getAt(idx)
 		return storageRef[idx]
 	end
-	function mock:intListMatches(tracked)
+	function mock:listMatches(tracked)
 		return listMatchesTracked(storageRef, tracked)
 	end
-	function mock:setIntList(values)
+	function mock:setList(values)
 		if type(values) ~= "table" or #values ~= #storageRef then
 			return false
 		end
@@ -50,7 +50,7 @@ local function makeCoreListMock(storageRef)
 		end
 		return true
 	end
-	function mock:setIntListResizingIfNeeded(values)
+	function mock:setListResizingIfNeeded(values)
 		if type(values) ~= "table" then
 			return false
 		end
@@ -66,6 +66,9 @@ local function makeCoreListMock(storageRef)
 		return isCorePowered(storageRef[idx])
 	end
 	function mock:isPartiallyPowered()
+		if #storageRef == 0 then
+			return false
+		end
 		local foundPowered = false
 		local foundUnpowered = false
 		for i = 1, #storageRef do
@@ -76,6 +79,14 @@ local function makeCoreListMock(storageRef)
 			end
 		end
 		return foundPowered and foundUnpowered
+	end
+	function mock:isAtLeastPartiallyPowered()
+		for i = 1, #storageRef do
+			if isCorePowered(storageRef[i]) then
+				return true
+			end
+		end
+		return false
 	end
 	function mock:isFullyPowered()
 		if #storageRef < 1 then
@@ -88,7 +99,7 @@ local function makeCoreListMock(storageRef)
 		end
 		return true
 	end
-	function mock:_uncheckedGetIntAt(idx)
+	function mock:_uncheckedGetAt(idx)
 		return storageRef[idx]
 	end
 	return mock
@@ -140,11 +151,11 @@ function M.createMockPawn(params)
 	end
 
 	pawn.GetHpCores = function(self)
-		return self:GetMemhackObj():getHpCores():getIntList()
+		return self:GetMemhackObj():getHpCores():getList()
 	end
 
 	pawn.SetHpCores = function(self, values)
-		return self:GetMemhackObj():getHpCores():setIntListResizingIfNeeded(values)
+		return self:GetMemhackObj():getHpCores():setListResizingIfNeeded(values)
 	end
 
 	pawn.IsHpPowered = function(self)
@@ -152,11 +163,11 @@ function M.createMockPawn(params)
 	end
 
 	pawn.GetMoveCores = function(self)
-		return self:GetMemhackObj():getMoveCores():getIntList()
+		return self:GetMemhackObj():getMoveCores():getList()
 	end
 
 	pawn.SetMoveCores = function(self, values)
-		return self:GetMemhackObj():getMoveCores():setIntListResizingIfNeeded(values)
+		return self:GetMemhackObj():getMoveCores():setListResizingIfNeeded(values)
 	end
 
 	pawn.IsMovePowered = function(self)
@@ -186,6 +197,20 @@ function M.createMockPawn(params)
 	end
 	pawn.SetRawMoveSpeed = function(self, value)
 		self._rawMoveSpeed = value
+	end
+
+	pawn.GetPilot = function()
+		if params.pilot then
+			return params.pilot
+		end
+		if params.pilotId then
+			return {
+				getIdStr = function()
+					return params.pilotId
+				end,
+			}
+		end
+		return nil
 	end
 
 	return pawn
