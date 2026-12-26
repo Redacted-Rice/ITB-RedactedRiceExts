@@ -45,7 +45,8 @@ local methodGen = memhack.structManager._methodGeneration
 local genItBStrGetSetWrappers = memhack.structs.ItBString.makeItBStringGetSetWrappers
 
 -- Convinience wrappers for lvl up skills ItBStrings
-genItBStrGetSetWrappers(PilotLvlUpSkill, "id")
+-- id are meant to stay as the text keys in memory
+genItBStrGetSetWrappers(PilotLvlUpSkill, "id", true)
 genItBStrGetSetWrappers(PilotLvlUpSkill, "shortName")
 genItBStrGetSetWrappers(PilotLvlUpSkill, "fullName")
 genItBStrGetSetWrappers(PilotLvlUpSkill, "description")
