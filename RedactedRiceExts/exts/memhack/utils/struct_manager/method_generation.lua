@@ -298,9 +298,9 @@ function methodGeneration.wrapSetterToFireOnValueChange(struct, field, hooksObj,
 	local noFireName = "_" .. setterName .. "_noFire"
 	struct[noFireName] = originalSetter
 
-	struct[setterName] = function(self, newVal)
+	struct[setterName] = function(self, newVal, ...)
 		local prevVal = memhack.stateTracker:captureValue(self, fieldOrGetter)
-		originalSetter(self, newVal)
+		originalSetter(self, newVal, ...)
 		if newVal ~= prevVal then
 			local changes = {}
 			changes[field] = {old = prevVal, new = newVal}

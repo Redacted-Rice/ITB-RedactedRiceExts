@@ -84,7 +84,8 @@ function MemhackBoardPawn:unassignMechCore(coreType)
 end
 
 local genItBStrGetSetWrappers = memhack.structs.ItBString.makeItBStringGetSetWrappers
-genItBStrGetSetWrappers(MemhackBoardPawn, "pawnType")
+-- Id string should stay id in memory
+genItBStrGetSetWrappers(MemhackBoardPawn, "pawnType", true)
 
 -- Convert back to a vanilla pawn class by searching for the exposed pawn with the
 -- expected address

@@ -113,8 +113,10 @@ methodGen.wrapGetterToPreserveParent(Pilot, "getLvlUpSkills")
 
 -- Convinience getter and setters for pilot ItBStrings
 genItBStrGetSetWrappers(Pilot, "name")
-genItBStrGetSetWrappers(Pilot, "skill")
-genItBStrGetSetWrappers(Pilot, "id")
+-- Innate skill id strings (Extra_XP, etc.) are text keys but must stay as ids in memory
+genItBStrGetSetWrappers(Pilot, "skill", true)
+-- Pilot id must match _G pilot table keys
+genItBStrGetSetWrappers(Pilot, "id", true)
 genItBStrGetSetWrappers(Pilot, "personality")
 
 -- Innate skill power cores (1-indexed lua list). Does not grow the vector.
