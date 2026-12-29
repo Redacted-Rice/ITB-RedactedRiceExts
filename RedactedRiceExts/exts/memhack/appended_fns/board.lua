@@ -119,6 +119,13 @@ local function onBoardClassInitialized(BoardClass)
 		return false
 	end
 
+	BoardClass.GetHoveredPawn = function(self)
+		if Game then
+			return Game:GetHoveredPawn()
+		end
+		return nil
+	end
+
 	-- Override the modloader version with this which will be more accurate
 	-- Keep the original on BoardClass so Game:GetSelectedPawn can fall back to it
 	BoardClass._origGetSelectedPawn = BoardClass.GetSelectedPawn

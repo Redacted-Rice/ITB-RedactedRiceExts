@@ -291,6 +291,23 @@ local function onGameClassInitialized(GameClass)
 		return memPawn:toVanilla()
 	end
 
+	-- Pawn being hovered over with the cursor. Still valid even if a pawn is selected
+	-- Returns nil if nothing is hovered.
+	GameClass.GetHoveredPawn = function(self)
+		local boardPlayer = self:GetMemhackObj():getBoardPlayer()
+		if not boardPlayer then
+			return nil
+		end
+
+		local memPawn = boardPlayer:_getHoveredPawn()
+		if not memPawn then
+			return nil
+		end
+
+		-- Convert it to a vanilla pawn for API consistency
+		return memPawn:toVanilla()
+	end
+
 	-- Gets the current shown deployment zone. Resets on pawn select/deselect
 	GameClass.GetDeploymentZone = function(self)
 		local boardPlayer = self:GetMemhackObj():getBoardPlayer()
