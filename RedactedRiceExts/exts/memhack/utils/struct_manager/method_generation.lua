@@ -298,9 +298,9 @@ function methodGeneration.wrapSetterToFireOnValueChange(struct, field, hooksObj,
 	local noFireName = "_" .. setterName .. "_noFire"
 	struct[noFireName] = originalSetter
 
-	struct[setterName] = function(self, newVal)
+	struct[setterName] = function(self, newVal, ...)
 		local prevVal = memhack.stateTracker:captureValue(self, fieldOrGetter)
-		originalSetter(self, newVal)
+		originalSetter(self, newVal, ...)
 		if newVal ~= prevVal then
 			local changes = {}
 			changes[field] = {old = prevVal, new = newVal}
@@ -335,7 +335,7 @@ function methodGeneration.generateStructSetterToFireOnAnyValueChange(hooksObj, f
 		local anyChanged = false
 		local changes = {}
 		for field, newVal in pairs(newVals) do
-			if newVal ~= currentState[field] then
+			if memhack.stateTracker:stateValuesDiffer(currentState[field], newVal) then
 				if settersTable and settersTable[field] then
 					settersTable[field](self, newVal)
 				else

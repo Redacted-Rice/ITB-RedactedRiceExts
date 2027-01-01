@@ -176,24 +176,30 @@ describe("State Tracker Module", function()
 			assert.is_not_nil(changes.tbl)
 		end)
 
-		it("should detect table changes by reference, not by content", function()
-			-- Tables are compared by reference in Lua, so even identical
-			-- content will be detected as changed if it's a different table instance
+		it("should detect map-style table changes by reference, not by content", function()
 			local tbl1 = {a = 1}
 			local oldState = {
 				tbl = tbl1
 			}
 
 			local newState = {
-				tbl = {a = 1}  -- Same content, different table instance
+				tbl = {a = 1}
 			}
 
 			local changes = stateTracker:compareStates(oldState, newState)
 
-			-- Should detect change because it's a different table reference
 			assert.is_not_nil(changes.tbl)
 			assert.are.equal(tbl1, changes.tbl.old)
 			assert.are.not_equal(tbl1, changes.tbl.new)
+		end)
+
+		it("should treat equal indexed lists as unchanged", function()
+			local oldState = { power = { 1, 2, 0 } }
+			local newState = { power = { 1, 2, 0 } }
+
+			local changes = stateTracker:compareStates(oldState, newState)
+
+			assert.is_nil(changes.power)
 		end)
 
 		it("should not detect changes for same table reference", function()

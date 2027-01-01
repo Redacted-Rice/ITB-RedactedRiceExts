@@ -74,15 +74,31 @@ local Pilot = memhack.structManager:define("Pilot", {
 -- Steam: 0x00435dcc
 
 local itbStrGetterName = memhack.structs.ItBString.makeItBStringGetterName
+local function ptrGetterName(fieldName)
+	return memhack.structManager:makeStdPtrGetterName(fieldName)
+end
 
--- TODO: later: this is incomplete - add the missing fields?
+local function ptrSetterFn(fieldName)
+	local setterName = memhack.structManager:makeStdPtrSetterName(fieldName)
+	return function(self, value)
+		return self[setterName](self, value)
+	end
+end
+
 -- State definition used for tracking changes to pilots via hooks
 Pilot.stateDefinition = {
+	portraitBase = ptrGetterName("portraitBase"),
+	portraitDamaged = ptrGetterName("portraitDamaged"),
+	portraitBlink = ptrGetterName("portraitBlink"),
+	portraitGlare = ptrGetterName("portraitGlare"),
 	name = itbStrGetterName("name"),
 	"xp", "levelUpXp", "level",
 	skill = itbStrGetterName("skill"),
 	id = itbStrGetterName("id"),
+	personality = itbStrGetterName("personality"),
+	"sex",
 	-- lvl up skills specifically excluded - separate trigger for that
+	power = "getPowerList",
 	"prevTimelines",
 }
 
@@ -97,8 +113,10 @@ methodGen.wrapGetterToPreserveParent(Pilot, "getLvlUpSkills")
 
 -- Convinience getter and setters for pilot ItBStrings
 genItBStrGetSetWrappers(Pilot, "name")
-genItBStrGetSetWrappers(Pilot, "skill")
-genItBStrGetSetWrappers(Pilot, "id")
+-- Innate skill id strings (Extra_XP, etc.) are text keys but must stay as ids in memory
+genItBStrGetSetWrappers(Pilot, "skill", true)
+-- Pilot id must match _G pilot table keys
+genItBStrGetSetWrappers(Pilot, "id", true)
 genItBStrGetSetWrappers(Pilot, "personality")
 
 -- Innate skill power cores (1-indexed lua list). Does not grow the vector.
@@ -417,4 +435,12 @@ methodGen.wrapSetterToFireOnValueChange(Pilot, "prevTimelines", memhack.hooks, "
 
 -- generate full setter that triggers on change of any value
 Pilot[selfSetter] = methodGen.generateStructSetterToFireOnAnyValueChange(
-		memhack.hooks, "firePilotChangedHooks", Pilot.stateDefinition)
+		memhack.hooks, "firePilotChangedHooks", Pilot.stateDefinition, {
+			portraitBase = ptrSetterFn("portraitBase"),
+			portraitDamaged = ptrSetterFn("portraitDamaged"),
+			portraitBlink = ptrSetterFn("portraitBlink"),
+			portraitGlare = ptrSetterFn("portraitGlare"),
+			power = function(self, values)
+				return self:setPowerList(values)
+			end,
+		})

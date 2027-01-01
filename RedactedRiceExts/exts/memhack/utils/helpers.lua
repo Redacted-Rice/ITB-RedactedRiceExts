@@ -39,6 +39,31 @@ function helpers.normalizeIndexList(...)
 	return { ... }
 end
 
+-- True when a and b are the same 1 based indexed lists (e.g. core type lists)
+-- Use only when both sides are arrays
+function helpers.indexedListsEqual(a, b)
+	if a == b then
+		return true
+	end
+	if type(a) ~= "table" or type(b) ~= "table" then
+		return false
+	end
+	local lenA = #a
+	local lenB = #b
+	if lenA ~= lenB then
+		return false
+	end
+	if lenA == 0 then
+		return next(a) == nil and next(b) == nil
+	end
+	for i = 1, lenA do
+		if a[i] ~= b[i] then
+			return false
+		end
+	end
+	return true
+end
+
 function helpers.isAdvancedPilot(pilotId)
 	local list = _G.New_PilotList
 	if type(list) ~= "table" or not pilotId then

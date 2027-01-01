@@ -9,6 +9,21 @@ upgradeMenuTracker._lastPawnId = nil
 upgradeMenuTracker._lastPawn = nil
 upgradeMenuTracker._lastPilot = nil
 
+local back1Surface = nil
+
+-- True when the vanilla upgrade portrait UI is on screen. This is needed because
+-- the game does not clear out/store a -1 when the UI is hidden and no one is
+-- selected so we use this as our "rising/falling edge" signals for selected pawns
+function upgradeMenuTracker:_isUpgradePortraitVisible()
+	if not sdlext then
+		return false
+	end
+	if not back1Surface then
+		back1Surface = sdlext.getSurface{ path = "img/portraits/pilots/back_1.png" }
+	end
+	return back1Surface and back1Surface:wasDrawn()
+end
+
 function upgradeMenuTracker:_reset()
 	if self._lastPawnId == nil and self._lastPawn == nil and self._lastPilot == nil then
 		return
@@ -33,7 +48,13 @@ function upgradeMenuTracker:_checkForChanges()
 		return
 	end
 
-	local pawnId = Game:GetUpgradeSelectedPawnId()
+	-- See comment on _isUpgradePortraitVisible() - game does not
+	-- clear out so we determine nil or not by the UI being visible
+	local pawnId = nil
+	if self:_isUpgradePortraitVisible() then
+		pawnId = Game:GetUpgradeSelectedPawnId()
+	end
+
 	if pawnId == nil then
 		if self._lastPawnId ~= nil then
 			self:_reset()

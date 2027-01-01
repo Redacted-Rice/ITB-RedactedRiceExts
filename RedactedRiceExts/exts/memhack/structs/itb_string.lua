@@ -103,12 +103,25 @@ function ItBString.makeItBStringSetterName(itbStrName)
 	return result
 end
 
--- Creates both the setter and getter wrappers for the ItBString struct
-function ItBString.makeItBStringGetSetWrappers(struct, itbStrName)
+-- Creates both the setter and getter wrappers for the ItBString struct.
+-- defaultSkipUndictionary: Optional. Used when the generated setter is called without
+-- a skipUndictionary argument
+function ItBString.makeItBStringGetSetWrappers(struct, itbStrName, defaultSkipUndictionary)
+	defaultSkipUndictionary = defaultSkipUndictionary == true
+
 	memhack.structManager._methodGeneration.makeStructGetWrapper(
 			struct, itbStrName, ItBString.makeItBStringGetterName(itbStrName), selfGetter)
-	memhack.structManager._methodGeneration.makeStructSetWrapper(
-			struct, itbStrName, ItBString.makeItBStringSetterName(itbStrName), selfSetter)
+
+	local getterName = StructManager:makeStdGetterName(itbStrName)
+	local setterName = ItBString.makeItBStringSetterName(itbStrName)
+	struct[setterName] = function(self, strOrStruct, ...)
+		local obj = self[getterName](self)
+		local skipUndictionary = ...
+		if select("#", ...) == 0 then
+			skipUndictionary = defaultSkipUndictionary
+		end
+		return obj[selfSetter](obj, strOrStruct, skipUndictionary)
+	end
 end
 
 ItBString[selfGetter] = function(self)
